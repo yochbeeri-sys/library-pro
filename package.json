@@ -1,0 +1,8 @@
+{
+  "name": "library-pro",
+  "private": true,
+  "description": "LibraryPro - scheduled email reminders (overdue loans, ready reservations) run via GitHub Actions. The app itself (index.html) needs no build step.",
+  "dependencies": {
+    "nodemailer": "^10.6.1"
+  }
+}

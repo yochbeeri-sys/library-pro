@@ -1,0 +1,31 @@
+name: Email reminders (overdue loans + ready reservations)
+
+on:
+  schedule:
+    # Runs every 6 hours. The script itself only actually sends the overdue
+    # digest once every 14 days (or immediately if "force" is used below);
+    # ready-reservation notifications go out on whichever run first sees
+    # them, so pickups get noticed same-day rather than waiting two weeks.
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force_overdue:
+        description: 'שלחי את תזכורת האיחורים עכשיו, גם אם עוד לא עברו 14 יום מהפעם הקודמת'
+        type: boolean
+        default: true
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: node .github/scripts/send-reminders.mjs
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          LIBRARY_ID: ${{ secrets.LIBRARY_ID }}
+          FORCE_OVERDUE: ${{ inputs.force_overdue }}
