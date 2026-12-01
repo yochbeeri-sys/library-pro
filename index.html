@@ -1300,7 +1300,12 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
             <!-- No-loan toggle -->
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);user-select:none">
               <input type="checkbox" id="mb-f-noloan" style="width:15px;height:15px;accent-color:var(--red);cursor:pointer">
-              🚫 לא להשאלה
+              🚫 לא להשאלה (לצמיתות)
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text2)" title="למשל: ספר חדש שנכנס לקטלוג, חסום להשאלה לחודש הראשון ואז נפתח אוטומטית">
+              ⏳ חסום להשאלה
+              <input type="number" id="mb-f-noloan-days" min="1" placeholder="ימים" style="width:60px;padding:4px 6px;border:1.5px solid var(--border);border-radius:5px;font-size:12px">
+              ימים מהיום
             </label>
           </div>
           <div style="display:flex;gap:7px">
@@ -1780,6 +1785,13 @@ function normNameKey(s){
 const fmtDate=d=>d?new Date(d).toLocaleDateString('he-IL'):'–';
 const todayStr=()=>new Date().toISOString().split('T')[0];
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x.toISOString().split('T')[0];};
+// A book is blocked from loan either permanently (noLoan) or temporarily,
+// until noLoanUntil (e.g. new books held for their first month) — the
+// temporary block simply expires on its own once that date passes, no
+// separate job needs to flip anything back.
+function isBookBlocked(book){
+  return !!book?.noLoan || (!!book?.noLoanUntil && book.noLoanUntil>todayStr());
+}
 const dLeft=due=>Math.round((new Date(due)-new Date(todayStr()))/86400000);
 const authorShort=a=>{if(!a)return'';const p=a.trim().split(/\s+/);return p[p.length-1].substring(0,5).toUpperCase()};
 // ════════════════════════════════════════
@@ -2226,8 +2238,8 @@ function renderBooks(){
     if(yearQ&&!(b.year||'').startsWith(yearQ))return false;
     if(fromQ&&b.dateAdded&&b.dateAdded < fromQ)return false;
     if(toQ&&b.dateAdded&&b.dateAdded > toQ)return false;
-    if(availQ==='noloan'&&!b.noLoan)return false;
-    if(availQ==='available'){if(b.noLoan)return false;const av=b.copies.filter(c=>c.status==='available').length;if(av===0)return false;}
+    if(availQ==='noloan'&&!isBookBlocked(b))return false;
+    if(availQ==='available'){if(isBookBlocked(b))return false;const av=b.copies.filter(c=>c.status==='available').length;if(av===0)return false;}
     if(availQ==='loaned'){const av=b.copies.filter(c=>c.status==='available').length;if(av===b.copies.length)return false;}
     return true;
   });
@@ -2255,7 +2267,8 @@ function renderBooks(){
   document.getElementById('books-tbody').innerHTML=list.map(b=>{
     const av=b.copies.filter(c=>c.status==='available').length;
     const tagsHtml=(b.tags||[]).slice(0,3).map(t=>`<span class="tag-chip">${esc(t)}</span>`).join('');
-    const noLoanBadge=b.noLoan?`<span class="badge" style="background:#fbe6e6;color:var(--red);font-size:9px;margin-right:4px">\u{1F6AB} \u05DC\u05D0 \u05DC\u05D4\u05E9\u05D0\u05DC\u05D4</span>`:'';
+    const noLoanBadge=b.noLoan?`<span class="badge" style="background:#fbe6e6;color:var(--red);font-size:9px;margin-right:4px">\u{1F6AB} \u05DC\u05D0 \u05DC\u05D4\u05E9\u05D0\u05DC\u05D4</span>`
+      :(isBookBlocked(b)?`<span class="badge" style="background:#fef0e4;color:#8a3a00;font-size:9px;margin-right:4px" title="\u05D7\u05E1\u05D5\u05DD \u05DC\u05D4\u05E9\u05D0\u05DC\u05D4 \u05E2\u05D3 ${fmtDate(b.noLoanUntil)}">\u23F3 \u05D7\u05E1\u05D5\u05DD \u05E2\u05D3 ${fmtDate(b.noLoanUntil)}</span>`:'');
     const pendingBadge=b.pendingApproval?`<span class="badge" style="background:#fef0e4;color:#8a3a00;font-size:9px;margin-right:4px">\u23F3 \u05DE\u05DE\u05EA\u05D9\u05DF \u05DC\u05D0\u05D9\u05E9\u05D5\u05E8</span>`:'';
     return`<tr${b.pendingApproval?' style="background:#fffaf2"':''}>
       <td><input type="checkbox" class="book-select-cb" data-id="${b.id}" ${bookSelIds.has(b.id)?'checked':''} onchange="toggleBookSelect(${b.id},this.checked)" style="cursor:pointer;accent-color:var(--blue)"></td>
@@ -2269,7 +2282,7 @@ function renderBooks(){
       <td style="font-family:'Space Mono',monospace;font-size:10px">${esc(b.section)}-${esc(b.shelf)}</td>
       <td style="font-size:10px;color:var(--muted);white-space:nowrap">${esc(b.dateAdded||'')}</td>
       <td style="text-align:center;font-size:11px">${b.copies.length}</td>
-      <td><span class="badge ${av>0&&!b.noLoan?'badge-green':'badge-red'}">${b.noLoan?'\u{1F6AB}':av+'/'+b.copies.length}</span></td>
+      <td><span class="badge ${av>0&&!isBookBlocked(b)?'badge-green':'badge-red'}">${isBookBlocked(b)?'\u{1F6AB}':av+'/'+b.copies.length}</span></td>
       <td><div class="td-act">
         ${b.pendingApproval?`<button class="btn btn-xs admin-only" style="background:var(--green);color:#fff" onclick="approveBook(${b.id})" title="אשר ספר">✓ אשר</button>
         <button class="btn btn-xs btn-danger admin-only" onclick="rejectBook(${b.id})" title="דחה ומחק">✕ דחה</button>
@@ -2278,7 +2291,7 @@ function renderBooks(){
         <button class="btn btn-xs btn-ghost librarian-only" onclick="openCopiesModal(${b.id})" title="ניהול עותקים — ברקוד וסימון לא-להשאלה לכל עותק">📑 עותקים</button>
         <button class="btn btn-xs" style="background:var(--teal);color:#fff" onclick="goLabels(${b.id})">🏷</button>
         <button class="btn btn-xs" style="background:${printQueueIds.has(b.id)?'var(--green)':'#6366f1'};color:#fff" onclick="addBookToPrintQueue(${b.id})" title="${printQueueIds.has(b.id)?'ברשימת ההדפסה ✓':'הוסף לתור הדפסה'}">${printQueueIds.has(b.id)?'✓🖨':'🖨'}</button>
-        ${!b.noLoan&&!b.pendingApproval&&b.copies.some(c=>c.status==='available'&&!c.noLoan)?`<button class="btn btn-xs" style="background:var(--accent);color:#fff" onclick="quickLoan(${b.id})" title="השאל ספר">📤 השאל</button>`:''}
+        ${!isBookBlocked(b)&&!b.pendingApproval&&b.copies.some(c=>c.status==='available'&&!c.noLoan)?`<button class="btn btn-xs" style="background:var(--accent);color:#fff" onclick="quickLoan(${b.id})" title="השאל ספר">📤 השאל</button>`:''}
         <button class="btn btn-xs btn-danger admin-only" onclick="delBook(${b.id})" title="מחק ספר (מנהל בלבד)">🗑</button>
       </div></td>
     </tr>`;
@@ -2315,6 +2328,7 @@ function openAddBookModal(){
   document.getElementById('mb-cover-prev').innerHTML='📚';
   document.getElementById('mb-cover-prev').style.cssText='width:130px;height:175px;border:1.5px solid var(--border);border-radius:7px;overflow:hidden;background:#f0ede6;display:flex;align-items:center;justify-content:center;font-size:36px';
   const nlEl=document.getElementById('mb-f-noloan');if(nlEl)nlEl.checked=false;
+  const nldEl=document.getElementById('mb-f-noloan-days');if(nldEl)nldEl.value='';
   clearSubjectPicker();
   setStep(2);initGroupGrid('mb-grp-grid',GROUPS[0]);mbGrp=GROUPS[0];
   const s=document.getElementById('mb-autofill-status');if(s)s.style.display='none';
@@ -2342,6 +2356,8 @@ function editBook(id){
   document.getElementById('mb-f-series').value=b.series||'';
   document.getElementById('mb-f-series-num').value=b.seriesNum||'';
   const nlEl=document.getElementById('mb-f-noloan');if(nlEl)nlEl.checked=!!b.noLoan;
+  const nldEl=document.getElementById('mb-f-noloan-days');
+  if(nldEl)nldEl.value=(b.noLoanUntil&&b.noLoanUntil>todayStr())?dLeft(b.noLoanUntil):'';
   if(b.cover){const p=document.getElementById('mb-cover-prev');p.innerHTML='';p.style.cssText='';const img=document.createElement('img');img.src=b.cover;img.style.cssText='width:130px;height:175px;object-fit:cover;border-radius:7px';p.appendChild(img);coverB64=b.cover;}
   const grp=GROUPS.find(g=>g.id===b.group?.id)||GROUPS[0];initGroupGrid('mb-grp-grid',grp);mbGrp=grp;
   const dupEl=document.getElementById('mb-dup-from');if(dupEl)dupEl.value='';
@@ -2469,6 +2485,8 @@ function saveBook(stayOpen=false){
   const series=document.getElementById('mb-f-series').value.trim();
   const seriesNum=parseInt(document.getElementById('mb-f-series-num').value)||null;
   const noLoan=document.getElementById('mb-f-noloan')?.checked||false;
+  const noLoanDays=parseInt(document.getElementById('mb-f-noloan-days')?.value)||0;
+  const noLoanUntil=noLoanDays>0?addDays(todayStr(),noLoanDays):null;
   if(editingBookId){
     const b=DB.books.find(x=>x.id===editingBookId);
     const newCopyBarcodes=[];
@@ -2477,7 +2495,7 @@ function saveBook(stayOpen=false){
     if(collisions.length&&!confirm('⚠️ התנגשות ברקודים!\n\n'+collisions.map(c=>`"${c.bc}" כבר קיים אצל הספר "${c.book.title}"`).join('\n')+'\n\nלשמור בכל זאת?'))return;
     b.title=title;b.author=document.getElementById('mb-f-author').value.trim();
     b.barcode=bc;b.section=section;b.shelf=shelf;b.group=grp;
-    b.subject=subject;b.tags=tags;b.series=series;b.seriesNum=seriesNum;b.noLoan=noLoan;
+    b.subject=subject;b.tags=tags;b.series=series;b.seriesNum=seriesNum;b.noLoan=noLoan;b.noLoanUntil=noLoanUntil;
     if(cover)b.cover=cover;
     while(b.copies.length<nc){const n=b.copies.length+1;b.copies.push({num:n,bc:mbCopyBarcodeOverrides[n]||(bc+'-'+n),status:'available'});}
   }else{
@@ -2488,7 +2506,7 @@ function saveBook(stayOpen=false){
     const pendingApproval=!isAdminVerified;
     DB.books.push({id:DB._ids.book,title,author:document.getElementById('mb-f-author').value.trim(),
       barcode:bc,section,shelf,group:grp,copies,loanCount:0,cover,
-      subject,tags,year:selectedISBN?.year||'',series,seriesNum,noLoan,
+      subject,tags,year:selectedISBN?.year||'',series,seriesNum,noLoan,noLoanUntil,
       pendingApproval,addedBy:currentAdmin?.email||currentLibrarianName||'',
       dateAdded:todayStr()});
     addAct(pendingApproval?`ספר ממתין לאישור: "${title}"`:`ספר חדש: "${title}"`,pendingApproval?'#d35400':'#2980b9');
@@ -2508,6 +2526,7 @@ function saveBook(stayOpen=false){
     document.getElementById('mb-f-series').value=keepSeries;
     document.getElementById('mb-f-copies').value=1;
     const nlEl=document.getElementById('mb-f-noloan');if(nlEl)nlEl.checked=false;
+    const nldEl=document.getElementById('mb-f-noloan-days');if(nldEl)nldEl.value='';
     document.getElementById('mb-cover-prev').innerHTML='📚';
     document.getElementById('mb-cover-prev').style.cssText='width:130px;height:175px;border:1.5px solid var(--border);border-radius:7px;overflow:hidden;background:#f0ede6;display:flex;align-items:center;justify-content:center;font-size:36px';
     const s=document.getElementById('mb-autofill-status');if(s)s.style.display='none';
@@ -3763,8 +3782,8 @@ function loanBookPreview(val){
     stEl.textContent='⏳ ממתין לאישור מנהל/ת';stEl.style.color='#ffd9a0';
     btnL.disabled=true;btnL.style.opacity='.45';btnL.style.cursor='not-allowed';
     btnR.disabled=true;btnR.style.opacity='.45';btnR.style.cursor='not-allowed';
-  } else if(book.noLoan||copy.noLoan){
-    stEl.textContent='🚫 לא להשאלה';stEl.style.color='#ffaaaa';
+  } else if(isBookBlocked(book)||copy.noLoan){
+    stEl.textContent=book.noLoan||copy.noLoan?'🚫 לא להשאלה':`🚫 חסום עד ${fmtDate(book.noLoanUntil)}`;stEl.style.color='#ffaaaa';
     btnL.disabled=true;btnL.style.opacity='.45';btnL.style.cursor='not-allowed';
     btnR.disabled=!(copy.status==='loaned'||copy.status==='overdue');btnR.style.opacity=btnR.disabled?'.45':'1';btnR.style.cursor=btnR.disabled?'not-allowed':'pointer';
   } else if(av){
@@ -3840,14 +3859,27 @@ function doLoan(){
   const found=findCopy(bVal);if(!found){showFB('ברקוד לא נמצא: '+esc(bVal),'warning');return;}
   const{book,copy}=found;
   if(book.pendingApproval){showFB(`"${book.title}" ממתין לאישור מנהל/ת ועדיין לא ניתן להשאלה`,'warning');return;}
-  if(book.noLoan||copy.noLoan){showFB(`עותק "${book.title}" מסומן כ"לא להשאלה"`,'warning');return;}
+  if(isBookBlocked(book)||copy.noLoan){showFB(book.noLoan||copy.noLoan?`עותק "${book.title}" מסומן כ"לא להשאלה"`:`"${book.title}" חסום להשאלה עד ${fmtDate(book.noLoanUntil)}`,'warning');return;}
   if(copy.status!=='available'){showFB(`עותק "${book.title}" אינו זמין`,'warning');return;}
+  // A reservation held by someone else is a soft hold, not a hard block —
+  // warn and let the librarian decide (e.g. the reserving student never
+  // showed up) rather than silently letting it slide either way.
+  const otherRes=DB.reservations.find(r=>r.bookId===book.id&&r.studentId!==student.id&&(r.status==='waiting'||r.status==='ready'));
+  if(otherRes){
+    const rs=DB.students.find(x=>x.id===otherRes.studentId);
+    if(!confirm(`הספר "${book.title}" מוזמן עבור ${rs?.first||''} ${rs?.last||''}.\nלהשאיל בכל זאת ל${student.first} ${student.last}?`))return;
+  }
   copy.status='loaned';
   DB._ids.loan++;
   const loan={id:DB._ids.loan,bookId:book.id,copyNum:copy.num,copyBc:copy.bc,studentId:student.id,loanDate:todayStr(),dueDate:addDays(todayStr(),DB.settings.loanDays||14),returnDate:null,status:'active'};
   DB.loans.push(loan);book.loanCount=(book.loanCount||0)+1;
+  // If the borrower is the one who reserved this book, that reservation
+  // is now fulfilled — without this it stayed "ready"/"waiting" forever,
+  // even once they actually had the book in hand.
+  const ownRes=DB.reservations.find(r=>r.bookId===book.id&&r.studentId===student.id&&(r.status==='waiting'||r.status==='ready'));
+  if(ownRes){ownRes.status='fulfilled';ownRes.fulfilledDate=todayStr();}
   addAct(`${student.first} שאל/ה: "${book.title}"`,'#2980b9');
-  showFB(`✅ "${book.title}" → ${student.first} ${student.last} | עד ${fmtDate(loan.dueDate)}`);
+  showFB(`✅ "${book.title}" → ${student.first} ${student.last} | עד ${fmtDate(loan.dueDate)}${ownRes?' (ההזמנה נסגרה)':''}`);
   document.getElementById('loan-s').value='';
   saveDB();
 }
@@ -3912,8 +3944,9 @@ function renderRes(){
   document.getElementById('res-tbody').innerHTML=DB.reservations.map(r=>{
     const s=DB.students.find(x=>x.id===r.studentId),b=DB.books.find(x=>x.id===r.bookId);
     const pos=DB.reservations.filter(x=>x.bookId===r.bookId&&x.status==='waiting').findIndex(x=>x.id===r.id)+1;
-    const badge=r.status==='ready'?`<span class="badge badge-green">מוכן</span>`:r.status==='cancelled'?`<span class="badge badge-gray">בוטל</span>`:`<span class="badge badge-orange">#${pos}</span>`;
-    return`<tr><td style="font-size:11px">${esc(s?.first+' '+s?.last)}</td><td style="font-size:11px">${esc(b?.title)}</td><td style="font-size:10px">${fmtDate(r.date)}</td><td style="text-align:center">${pos>0?pos:'–'}</td><td>${badge}</td><td><button class="btn btn-xs btn-danger" onclick="cancelRes(${r.id})">ביטול</button></td></tr>`;
+    const badge=r.status==='ready'?`<span class="badge badge-green">מוכן</span>`:r.status==='fulfilled'?`<span class="badge badge-blue">נמסר</span>`:r.status==='cancelled'?`<span class="badge badge-gray">בוטל</span>`:`<span class="badge badge-orange">#${pos}</span>`;
+    const isTerminal=r.status==='fulfilled'||r.status==='cancelled';
+    return`<tr><td style="font-size:11px">${esc(s?.first+' '+s?.last)}</td><td style="font-size:11px">${esc(b?.title)}</td><td style="font-size:10px">${fmtDate(r.date)}</td><td style="text-align:center">${pos>0?pos:'–'}</td><td>${badge}</td><td>${isTerminal?'':`<button class="btn btn-xs btn-danger" onclick="cancelRes(${r.id})">ביטול</button>`}</td></tr>`;
   }).join('')||`<tr><td colspan="6"><div class="empty-state"><div class="eicon">📋</div><h3>אין הזמנות</h3></div></td></tr>`;
 }
 function addRes(){const sn=document.getElementById('rs-s').value.trim(),bn=document.getElementById('rs-b').value.trim();const s=DB.students.find(x=>x.first+' '+x.last===sn),b=DB.books.find(x=>x.title===bn);if(!s||!b){alert('בחר תלמיד וספר מהרשימות');return;}DB._ids.res++;DB.reservations.push({id:DB._ids.res,bookId:b.id,studentId:s.id,date:todayStr(),status:'waiting'});document.getElementById('rs-s').value='';document.getElementById('rs-b').value='';saveDB();}
@@ -5026,6 +5059,13 @@ function clearBookLevelNoLoan(){
   renderCopiesModalList();
   renderBooks();
 }
+function clearBookNoLoanUntil(){
+  const b=DB.books.find(x=>x.id===copiesModalBookId);if(!b)return;
+  b.noLoanUntil=null;
+  saveDB();
+  renderCopiesModalList();
+  renderBooks();
+}
 function renderCopiesModalList(){
   const b=DB.books.find(x=>x.id===copiesModalBookId);
   const el=document.getElementById('copies-modal-list');
@@ -5036,7 +5076,11 @@ function renderCopiesModalList(){
       <div style="display:flex;align-items:center;gap:8px;background:#fef0e4;border:1.5px solid #f0c090;border-radius:7px;padding:8px 11px;margin-bottom:10px;font-size:11px">
         <span style="flex:1">⚠️ כל הספר מסומן "לא להשאלה" ברמת הספר כולו — גם אם תבטלי סימון לעותק ספציפי למטה, ההשאלה תישאר חסומה כל עוד זה מסומן. </span>
         <button class="btn btn-xs" style="background:var(--navy);color:#fff;white-space:nowrap" onclick="clearBookLevelNoLoan()">🔓 בטל חסימה כללית</button>
-      </div>`:'';
+      </div>`:(isBookBlocked(b)?`
+      <div style="display:flex;align-items:center;gap:8px;background:#fef0e4;border:1.5px solid #f0c090;border-radius:7px;padding:8px 11px;margin-bottom:10px;font-size:11px">
+        <span style="flex:1">⏳ הספר חסום להשאלה זמנית עד ${fmtDate(b.noLoanUntil)} ויפתח אוטומטית לאחר מכן.</span>
+        <button class="btn btn-xs" style="background:var(--navy);color:#fff;white-space:nowrap" onclick="clearBookNoLoanUntil()">🔓 פתח עכשיו</button>
+      </div>`:'');
   }
   const statusLbl={available:'✅ זמין',loaned:'🔄 מושאל',overdue:'⏰ באיחור'};
   el.innerHTML=[...b.copies].sort((a,c)=>a.num-c.num).map(c=>`
