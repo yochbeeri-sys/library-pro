@@ -1961,6 +1961,7 @@ function enterLibrary(id){
     // snapshots synchronously at call time); this just avoids stepping on it.
     if(migrated&&!saveTimer)saveDB();
     checkOverdue();
+    checkExpiredReservations();
     refreshCurrentView();
     updateSbStats();
     checkAutoBackup();
@@ -3913,7 +3914,7 @@ function returnLoan(lid){
   const copy=book?.copies.find(c=>c.num===loan.copyNum);if(copy)copy.status='available';
   loan.status='returned';loan.returnDate=todayStr();
   const res=DB.reservations.find(r=>r.bookId===loan.bookId&&r.status==='waiting');
-  if(res){const rs=DB.students.find(x=>x.id===res.studentId);res.status='ready';showFB(`✅ הוחזר! מוכן ל${rs?.first} ${rs?.last}`);}
+  if(res){const rs=DB.students.find(x=>x.id===res.studentId);res.status='ready';res.readyDate=todayStr();showFB(`✅ הוחזר! מוכן ל${rs?.first} ${rs?.last}`);}
   else showFB(`✅ "${book?.title}" הוחזר`);
   if(student)addAct(`${student.first} החזיר/ה: "${book?.title}"`,'#27ae60');
   saveDB();
@@ -3933,8 +3934,20 @@ function extendLoan(lid){
   saveDB();
 }
 function checkOverdue(){if(!DB)return;DB.loans.forEach(l=>{if(l.status==='active'&&l.dueDate<todayStr())l.status='overdue';});}
-// Check overdue status every 5 minutes
-setInterval(()=>{if(DB&&currentLibId){checkOverdue();updateSbStats();}},300000);
+// A "ready" reservation (book came back, held for the student who ordered
+// it) auto-expires if nobody picks it up within this many days — freeing
+// the book up for the next person instead of holding it forever.
+const RESERVATION_READY_EXPIRY_DAYS=7;
+function checkExpiredReservations(){
+  if(!DB)return;
+  DB.reservations.forEach(r=>{
+    if(r.status==='ready'&&r.readyDate&&Math.round((new Date(todayStr())-new Date(r.readyDate))/86400000)>=RESERVATION_READY_EXPIRY_DAYS){
+      r.status='expired';
+    }
+  });
+}
+// Check overdue status + expired reservations every 5 minutes
+setInterval(()=>{if(DB&&currentLibId){checkOverdue();checkExpiredReservations();updateSbStats();}},300000);
 
 // ════════════════════════════════════════
 //  RESERVATIONS
@@ -3944,8 +3957,8 @@ function renderRes(){
   document.getElementById('res-tbody').innerHTML=DB.reservations.map(r=>{
     const s=DB.students.find(x=>x.id===r.studentId),b=DB.books.find(x=>x.id===r.bookId);
     const pos=DB.reservations.filter(x=>x.bookId===r.bookId&&x.status==='waiting').findIndex(x=>x.id===r.id)+1;
-    const badge=r.status==='ready'?`<span class="badge badge-green">מוכן</span>`:r.status==='fulfilled'?`<span class="badge badge-blue">נמסר</span>`:r.status==='cancelled'?`<span class="badge badge-gray">בוטל</span>`:`<span class="badge badge-orange">#${pos}</span>`;
-    const isTerminal=r.status==='fulfilled'||r.status==='cancelled';
+    const badge=r.status==='ready'?`<span class="badge badge-green">מוכן</span>`:r.status==='fulfilled'?`<span class="badge badge-blue">נמסר</span>`:r.status==='expired'?`<span class="badge badge-gray" title="לא נאסף תוך ${RESERVATION_READY_EXPIRY_DAYS} ימים מאז שהספר הפך זמין">פג תוקף</span>`:r.status==='cancelled'?`<span class="badge badge-gray">בוטל</span>`:`<span class="badge badge-orange">#${pos}</span>`;
+    const isTerminal=r.status==='fulfilled'||r.status==='cancelled'||r.status==='expired';
     return`<tr><td style="font-size:11px">${esc(s?.first+' '+s?.last)}</td><td style="font-size:11px">${esc(b?.title)}</td><td style="font-size:10px">${fmtDate(r.date)}</td><td style="text-align:center">${pos>0?pos:'–'}</td><td>${badge}</td><td>${isTerminal?'':`<button class="btn btn-xs btn-danger" onclick="cancelRes(${r.id})">ביטול</button>`}</td></tr>`;
   }).join('')||`<tr><td colspan="6"><div class="empty-state"><div class="eicon">📋</div><h3>אין הזמנות</h3></div></td></tr>`;
 }
