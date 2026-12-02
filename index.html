@@ -69,7 +69,7 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--text);direc
 /* ═══ MAIN APP ═══ */
 #app{display:none;min-height:100vh}
 #app.shown{display:flex}
-#sidebar{width:225px;flex-shrink:0;display:flex;flex-direction:column;min-height:100vh;position:sticky;top:0}
+#sidebar{width:225px;flex-shrink:0;display:flex;flex-direction:column;min-height:100vh;position:sticky;top:0;background:var(--navy)}
 .sb-logo{padding:16px 15px;border-bottom:1px solid rgba(255,255,255,.1)}
 .sb-logo-row{display:flex;align-items:center;gap:9px;margin-bottom:5px}
 .sb-lib-icon{width:32px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;background:rgba(255,255,255,.15);flex-shrink:0}
@@ -419,6 +419,11 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
     width:36px;height:36px;border:none;border-radius:8px;
     background:rgba(255,255,255,.15);color:#fff;font-size:18px;cursor:pointer;flex-shrink:0;
   }
+  /* The plain global search box is too narrow to be usable in the topbar
+     at phone widths (advanced search and each view's own search cover the
+     same need), so it's dropped on mobile rather than left half-visible. */
+  .search-wrap{display:none}
+  .topbar-title{color:#fff;min-width:0;flex-shrink:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .topbar-actions{flex:1;display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
   .topbar .btn{font-size:11px;padding:5px 9px}
   #mobile-overlay{
@@ -430,8 +435,12 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
   .quick-bar>div{width:100%}
   /* Cards stack */
   .cols2{grid-template-columns:1fr!important}
-  /* Table scroll */
-  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  /* Table scroll — these tables are wider than a phone screen, so they
+     scroll horizontally inside .table-wrap rather than squeezing columns
+     unreadably thin. The right edge (where RTL scrolling starts) gets a
+     fade so it's visually obvious there's more to see. */
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;position:relative}
+  .table-wrap::after{content:'';position:absolute;top:0;left:0;bottom:0;width:18px;pointer-events:none;background:linear-gradient(to left,transparent,rgba(0,0,0,.12))}
   table{min-width:500px}
   /* Modal full screen */
   .modal{width:95vw!important;max-width:95vw!important;max-height:90vh;overflow-y:auto}
@@ -441,9 +450,11 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
   .nb-stat-row{grid-template-columns:repeat(2,1fr)}
   /* Dashboard cards */
   #view-dashboard .cols2{grid-template-columns:1fr 1fr!important}
+  .dash-grid{grid-template-columns:repeat(2,1fr)!important}
 }
 @media (max-width: 480px){
-  .topbar .btn span{display:none}
+  .topbar .btn span,.adv-search-btn span{display:none}
+  .adv-search-btn{padding:6px 9px}
   .card-title{font-size:13px}
   #view-dashboard .cols2{grid-template-columns:1fr!important}
 }
@@ -677,10 +688,10 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
         <input type="text" id="global-search" placeholder="חיפוש..." oninput="globalSearch(this.value)">
         <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
       </div>
-      <div style="display:flex;gap:6px">
-        <button class="adv-search-btn" onclick="openAdvSearch()">🔍 חיפוש מתקדם</button>
+      <div class="topbar-actions" style="display:flex;gap:6px">
+        <button class="adv-search-btn" onclick="openAdvSearch()">🔍 <span>חיפוש מתקדם</span></button>
         <button class="btn btn-sm btn-teal" onclick="openScan('global')">📷</button>
-        <button class="btn btn-sm btn-primary" onclick="openAddBookModal()">+ ספר חדש</button>
+        <button class="btn btn-sm btn-primary" onclick="openAddBookModal()">+<span> ספר חדש</span></button>
       </div>
     </div>
 
