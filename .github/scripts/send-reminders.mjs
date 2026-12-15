@@ -117,6 +117,23 @@ export async function main() {
   let sentCount = 0;
   const now = new Date().toISOString();
 
+  // ── Diagnostic: always log which overdue students have no email on
+  // file, regardless of the cooldown below - doesn't send anything, just
+  // makes "who's missing an email" answerable from the run log. ──
+  {
+    const overdueNow = loans.filter(l => l.status === 'overdue');
+    const byStudentNow = {};
+    overdueNow.forEach(l => { (byStudentNow[l.studentId] = byStudentNow[l.studentId] || []).push(l); });
+    const noEmail = Object.keys(byStudentNow)
+      .map(sid => students.find(s => String(s.id) === String(sid)))
+      .filter(s => s && !s.email);
+    if (noEmail.length) {
+      console.log(`Overdue students with NO email on file (${noEmail.length}):`, noEmail.map(s => `${s.first} ${s.last} (${s.cls || '?'})`).join(', '));
+    } else {
+      console.log('All overdue students have an email on file.');
+    }
+  }
+
   // ── Part 1: overdue-loan reminders, batched per student ──
   if (isOverdueBatchDue(settings.lastOverdueReminderSent, now, FORCE_OVERDUE)) {
     const overdue = loans.filter(l => l.status === 'overdue');
