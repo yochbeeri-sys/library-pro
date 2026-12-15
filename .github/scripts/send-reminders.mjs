@@ -132,8 +132,9 @@ export async function main() {
         const overdueDays = Math.round(daysBetween(l.dueDate, now));
         return `- ${book?.title || '?'} (${overdueDays} ימי איחור)`;
       }).join('\n');
-      const subject = `תזכורת: ספרים שלא הוחזרו לספריית ${school}`;
-      const text = `שלום,\n\n${student.first} ${student.last} (${student.cls || ''}) טרם החזיר/ה את הספרים הבאים שהמועד שלהם עבר:\n\n${lines}\n\nאנא דאגו להחזרת הספרים בהקדם.\n\nתודה,\n${school}`;
+      const subject = `תזכורת: ספרים של ${student.first} ${student.last} שטרם הוחזרו לספריית ${school}`;
+      const clsPhrase = student.cls ? ` מ${student.cls}` : '';
+      const text = `שלום רב,\n\nלפי רישומי ספריית ${school}, בנכם/בתכם ${student.first} ${student.last}${clsPhrase} טרם החזיר/ה את הספרים הבאים, שמועד ההחזרה שלהם כבר עבר:\n\n${lines}\n\nנשמח אם תוכלו לעזור לו/לה להחזיר את הספרים בהקדם, כדי שגם תלמידים אחרים יוכלו ליהנות מהם.\n\nבתודה רבה,\nצוות ספריית ${school}`;
       try {
         await transporter.sendMail({ from: GMAIL_USER, to: student.email, subject, text });
         sentCount++; studentsEmailed++;
@@ -154,8 +155,9 @@ export async function main() {
     const student = students.find(s => String(s.id) === String(res.studentId));
     const book = books.find(b => b.id === res.bookId);
     if (!student || !student.email || !book) continue;
-    const subject = `הספר "${book.title}" מוכן לאיסוף - ${school}`;
-    const text = `שלום ${student.first},\n\nהספר שהזמנת, "${book.title}", הוחזר וממתין לך לאיסוף בספרייה.\n\nבברכה,\n${school}`;
+    const subject = `הספר שהוזמן עבור ${student.first} ${student.last} מוכן לאיסוף - ${school}`;
+    const clsPhrase = student.cls ? ` מ${student.cls}` : '';
+    const text = `שלום רב,\n\nהספר "${book.title}" שבנכם/בתכם ${student.first} ${student.last}${clsPhrase} הזמין/ה, חזר לספרייה וממתין לאיסוף.\n\nהספר יישמר עבורו/ה במשך שבוע בלבד מהיום — אנא דאגו לאסוף אותו בהקדם, אחרת ההזמנה תתבטל והספר יחזור למדף.\n\nבתודה רבה,\nצוות ספריית ${school}`;
     try {
       await transporter.sendMail({ from: GMAIL_USER, to: student.email, subject, text });
       sentCount++;

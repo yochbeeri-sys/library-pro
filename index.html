@@ -3416,11 +3416,11 @@ function sendOverdueReminders(){
     return `${s.first} ${s.last} (${s.cls}):\n${booksList}`;
   }).filter(Boolean).join('\n\n');
 
-  const subject=encodeURIComponent('תזכורת: ספרים שלא הוחזרו לספריית '+( DB.settings?.school||'בית הספר'));
+  const subject=encodeURIComponent('תזכורת: ספרים שטרם הוחזרו לספריית '+( DB.settings?.school||'בית הספר'));
   const body=encodeURIComponent(
-    'שלום,\n\nהתלמידים הבאים טרם החזירו ספרים שהמועד שלהם עבר:\n\n'+
+    'שלום רב,\n\nלפי רישומי ספריית '+(DB.settings?.school||'בית הספר')+', התלמידים/ות הבאים טרם החזירו ספרים שמועד ההחזרה שלהם כבר עבר:\n\n'+
     lines+'\n\n'+
-    'אנא דאגו להחזרת הספרים בהקדם.\n\nתודה,\nהספרייה'
+    'נשמח אם תוכלו לעזור להחזרת הספרים בהקדם, כדי שגם תלמידים אחרים יוכלו ליהנות מהם.\n\nבתודה רבה,\nצוות ספריית '+(DB.settings?.school||'בית הספר')
   );
 
   // Fill BCC with every overdue student's saved email (BCC so recipients
@@ -3443,8 +3443,10 @@ function emailOneStudentReminder(studentId){
     const b=DB.books.find(x=>x.id===l.bookId);
     return `- ${b?.title||'?'} (${Math.abs(dLeft(l.dueDate))} ימי איחור)`;
   }).join('\n');
-  const subject=encodeURIComponent('תזכורת: ספרים שלא הוחזרו לספריית '+(DB.settings?.school||'בית הספר'));
-  const body=encodeURIComponent(`שלום,\n\n${s.first} ${s.last} (${s.cls}) טרם החזיר/ה את הספרים הבאים שהמועד שלהם עבר:\n\n${booksList}\n\nאנא דאגו להחזרת הספרים בהקדם.\n\nתודה,\nהספרייה`);
+  const school=DB.settings?.school||'בית הספר';
+  const subject=encodeURIComponent(`תזכורת: ספרים של ${s.first} ${s.last} שטרם הוחזרו לספריית ${school}`);
+  const clsPhrase=s.cls?` מ${s.cls}`:'';
+  const body=encodeURIComponent(`שלום רב,\n\nלפי רישומי ספריית ${school}, בנכם/בתכם ${s.first} ${s.last}${clsPhrase} טרם החזיר/ה את הספרים הבאים, שמועד ההחזרה שלהם כבר עבר:\n\n${booksList}\n\nנשמח אם תוכלו לעזור לו/לה להחזיר את הספרים בהקדם, כדי שגם תלמידים אחרים יוכלו ליהנות מהם.\n\nבתודה רבה,\nצוות ספריית ${school}`);
   window.open('mailto:'+encodeURIComponent(s.email)+'?subject='+subject+'&body='+body);
 }
 
