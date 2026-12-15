@@ -3052,6 +3052,7 @@ function importEmailsExcel(event){
       });
 
       let updated=0,noMatch=0,ambiguous=0,badRows=0;
+      const noMatchNames=[],ambiguousNames=[];
       rows.forEach(row=>{
         const email=String(row[cEmail]||'').trim();
         if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){badRows++;return;}
@@ -3066,8 +3067,8 @@ function importEmailsExcel(event){
           const narrowed=candidates.filter(s=>s.cls===cls);
           if(narrowed.length)candidates=narrowed;
         }
-        if(candidates.length===0){noMatch++;return;}
-        if(candidates.length>1){ambiguous++;return;}
+        if(candidates.length===0){noMatch++;noMatchNames.push(nameRaw);return;}
+        if(candidates.length>1){ambiguous++;ambiguousNames.push(nameRaw);return;}
         candidates[0].email=email;
         updated++;
       });
@@ -3078,8 +3079,8 @@ function importEmailsExcel(event){
         if(currentView==='students')renderStudents();
       }
       let msg=`✅ עודכנו ${updated} כרטיסי תלמידים עם אימייל.\nלא נוצרו תלמידים חדשים — הקובץ רק עדכן תלמידים קיימים.`;
-      if(noMatch>0)msg+=`\n⚠️ ${noMatch} שורות: לא נמצא/ה תלמיד/ה בשם הזה בקטלוג — ייתכן הבדל באיות.`;
-      if(ambiguous>0)msg+=`\n⚠️ ${ambiguous} שורות: השם משויך ליותר מתלמיד/ה אחד — הוסיפי עמודת "כיתה" לקובץ כדי להבחין ביניהם.`;
+      if(noMatch>0)msg+=`\n⚠️ ${noMatch} שורות: לא נמצא/ה תלמיד/ה בשם הזה בקטלוג — ייתכן הבדל באיות:\n${noMatchNames.join(', ')}`;
+      if(ambiguous>0)msg+=`\n⚠️ ${ambiguous} שורות: השם משויך ליותר מתלמיד/ה אחד — הוסיפי עמודת "כיתה" לקובץ כדי להבחין ביניהם:\n${ambiguousNames.join(', ')}`;
       if(badRows>0)msg+=`\n⚠️ ${badRows} שורות דולגו (אימייל חסר/לא תקין או שם ריק).`;
       alert(msg);
     } catch(err){
