@@ -641,7 +641,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
       <div class="nav-item" onclick="showView('loans',this)"><span class="icon">🔄</span>השאלה / החזרה<span class="nav-badge" id="badge-od" style="display:none">0</span></div>
       <div class="sb-sec">ניהול</div>
       <div class="nav-item" onclick="showView('books',this)"><span class="icon">📚</span>ספרים<span class="nav-badge" id="badge-pending-books" style="display:none">0</span></div>
-      <div class="nav-item" onclick="showView('students',this)"><span class="icon">👥</span>תלמידים</div>
+      <div class="nav-item" onclick="showView('students',this)"><span class="icon">👥</span>שואלים</div>
       <div class="nav-item" onclick="showView('reservations',this)"><span class="icon">📋</span>הזמנות<span class="nav-badge" id="badge-res" style="display:none">0</span></div>
       <div class="nav-item" onclick="showView('alerts',this)"><span class="icon">🔔</span>התראות איחור<span class="nav-badge" id="badge-alerts" style="display:none">0</span></div>
       <div class="sb-sec">כלים</div>
@@ -668,7 +668,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
     <div class="sb-footer">
       <div class="sb-stats">
         <div class="sb-stat"><div class="sb-stat-n" id="sb-books">0</div><div class="sb-stat-l">ספרים</div></div>
-        <div class="sb-stat"><div class="sb-stat-n" id="sb-students">0</div><div class="sb-stat-l">תלמידים</div></div>
+        <div class="sb-stat"><div class="sb-stat-n" id="sb-students">0</div><div class="sb-stat-l">שואלים</div></div>
         <div class="sb-stat"><div class="sb-stat-n" id="sb-loans">0</div><div class="sb-stat-l">מושאלים</div></div>
         <div class="sb-stat"><div class="sb-stat-n" id="sb-overdue" style="color:var(--accent)">0</div><div class="sb-stat-l">באיחור</div></div>
       </div>
@@ -703,7 +703,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
         </button>
         <div class="dash-grid">
           <div class="stat-card"><div class="stat-icon" style="background:#e8f0fb">📚</div><div><div class="stat-val" id="d-books">0</div><div class="stat-lbl">ספרים</div><div style="font-size:10px;color:var(--green)" id="d-avail"></div></div></div>
-          <div class="stat-card"><div class="stat-icon" style="background:#e8f9ef">👥</div><div><div class="stat-val" id="d-students">0</div><div class="stat-lbl">תלמידים</div></div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#e8f9ef">👥</div><div><div class="stat-val" id="d-students">0</div><div class="stat-lbl">שואלים</div></div></div>
           <div class="stat-card"><div class="stat-icon" style="background:#fef0e4">🔄</div><div><div class="stat-val" id="d-active">0</div><div class="stat-lbl">פעילות</div></div></div>
           <div class="stat-card"><div class="stat-icon" style="background:#fbe6e6">⚠️</div><div><div class="stat-val" id="d-overdue" style="color:var(--red)">0</div><div class="stat-lbl">באיחור</div></div></div>
         </div>
@@ -726,7 +726,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
         <div class="quick-bar" style="flex-direction:column;gap:10px;align-items:stretch">
           <!-- שורה 1: שדות קלט -->
           <div style="display:flex;gap:11px;align-items:flex-end">
-            <div class="field" style="flex:1;margin:0;position:relative"><label>תלמיד</label><div style="display:flex;gap:6px"><input type="text" id="loan-s" placeholder="שם / כרטיס..." autocomplete="off" oninput="filterStudentPicker(this.value)" onfocus="openStudentPicker()" onkeydown="studentPickerKeydown(event)"><datalist id="sl"></datalist><button class="btn btn-teal btn-sm" onclick="openScan('loan-s')" style="font-size:15px;padding:6px 9px">📷</button></div><div id="loan-s-picker" class="loan-s-picker"></div></div>
+            <div class="field" style="flex:1;margin:0;position:relative"><label>שואל/ת</label><div style="display:flex;gap:6px"><input type="text" id="loan-s" placeholder="שם / כרטיס..." autocomplete="off" oninput="filterStudentPicker(this.value)" onfocus="openStudentPicker()" onkeydown="studentPickerKeydown(event)"><datalist id="sl"></datalist><button class="btn btn-teal btn-sm" onclick="openScan('loan-s')" style="font-size:15px;padding:6px 9px">📷</button></div><div id="loan-s-picker" class="loan-s-picker"></div></div>
             <div class="field" style="flex:1;margin:0"><label>ספר (ברקוד)</label><div style="display:flex;gap:6px"><input type="text" id="loan-b" placeholder="סרוק..." oninput="loanBookPreview(this.value)" onkeydown="if(event.key==='Enter')doLoan()"><button class="btn btn-teal btn-sm" onclick="openScan('loan-b')" style="font-size:15px;padding:6px 9px">📷</button></div></div>
           </div>
           <!-- שורה 2: תצוגת ספר + כפתורים -->
@@ -753,7 +753,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
         </div>
         <div class="card"><div class="card-header"><div class="card-title" id="loan-tab-ttl">פעילות</div></div>
           <div style="padding:0"><div class="table-wrap"><table>
-            <thead><tr><th>תלמיד</th><th>ספר</th><th>ברקוד</th><th>השאלה</th><th>החזרה/תאריך יעד</th><th>סטטוס</th><th></th></tr></thead>
+            <thead><tr><th>שואל/ת</th><th>ספר</th><th>ברקוד</th><th>השאלה</th><th>החזרה/תאריך יעד</th><th>סטטוס</th><th></th></tr></thead>
             <tbody id="loans-tbody"></tbody>
           </table></div></div>
         </div>
@@ -854,10 +854,10 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
           <input type="text" id="ssearch" placeholder="חיפוש..." oninput="fStudentsText(this.value)" style="padding:4px 9px;border:1.5px solid var(--border);border-radius:20px;font-size:11px;direction:rtl;background:#fff;margin-right:auto;width:170px">
           <button class="btn btn-sm btn-ghost admin-only" onclick="document.getElementById('xl-import').click()" title="ייבוא מאקסל">📥 ייבוא מאקסל</button>
           <button class="btn btn-sm btn-ghost admin-only" onclick="openStudentSync()" title="עדכון רשימה מטבלה">🔄 עדכון רשימה</button>
-          <button class="btn btn-sm btn-ghost admin-only" onclick="openDuplicatesModal()" title="בדיקת תלמידים כפולים">🔍 בדוק כפילויות</button>
+          <button class="btn btn-sm btn-ghost admin-only" onclick="openDuplicatesModal()" title="בדיקת שואלים כפולים">🔍 בדוק כפילויות</button>
           <button class="btn btn-sm btn-ghost admin-only" onclick="openLibrarianPicker()" title="בחירת תלמידים לתפקיד ספרן/ית">📚 הגדר ספרנים מתלמידים</button>
           <input type="file" id="xl-import" accept=".xlsx,.xls,.csv" style="display:none" onchange="importStudentsExcel(event)">
-          <button class="btn btn-sm btn-ghost admin-only" onclick="document.getElementById('xl-import-emails').click()" title="קובץ עם שם + אימייל — מעדכן כרטיסי תלמידים קיימים, לא יוצר כפילויות">📧 ייבוא אימיילים</button>
+          <button class="btn btn-sm btn-ghost admin-only" onclick="document.getElementById('xl-import-emails').click()" title="קובץ עם שם + אימייל — מעדכן כרטיסי שואלים קיימים, לא יוצר כפילויות">📧 ייבוא אימיילים</button>
           <input type="file" id="xl-import-emails" accept=".xlsx,.xls,.csv" style="display:none" onchange="importEmailsExcel(event)">
           <button class="btn btn-sm btn-ghost admin-only" onclick="document.getElementById('xl-import-namefix').click()" title="קובץ עם מספר כרטיס + שם/אימייל מתוקן — מעדכן לפי כרטיס (חד-משמעי), לא לפי שם">✏️ תיקון שמות לפי כרטיס</button>
           <input type="file" id="xl-import-namefix" accept=".xlsx,.xls,.csv" style="display:none" onchange="importNameFixExcel(event)">
@@ -880,7 +880,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
           <span style="font-size:11px;color:var(--muted);align-self:center">— מעביר כל תלמיד שכבה אחת קדימה</span>
         </div>
 
-        <div class="card"><div class="card-header"><div class="card-title">תלמידים (<span id="students-cnt">0</span>)</div></div>
+        <div class="card"><div class="card-header"><div class="card-title">שואלים (<span id="students-cnt">0</span>)</div></div>
           <div style="padding:0"><div class="table-wrap"><table>
             <thead><tr>
               <th style="width:30px"><input type="checkbox" id="select-all-students" onchange="toggleSelectAllStudents(this)" class="admin-only" style="cursor:pointer"></th>
@@ -918,14 +918,14 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
       <div class="view" id="view-reservations">
         <div class="card" style="margin-bottom:12px"><div class="card-header"><div class="card-title">הזמנה חדשה</div></div>
           <div class="card-body"><div class="cols3">
-            <div class="field"><label>תלמיד</label><input type="text" id="rs-s" list="rssl"><datalist id="rssl"></datalist></div>
+            <div class="field"><label>שואל/ת</label><input type="text" id="rs-s" list="rssl"><datalist id="rssl"></datalist></div>
             <div class="field"><label>ספר</label><input type="text" id="rs-b" list="rsbl"><datalist id="rsbl"></datalist></div>
             <div class="field" style="display:flex;align-items:flex-end"><button class="btn btn-primary btn-sm" onclick="addRes()" style="width:100%;justify-content:center">הוסף</button></div>
           </div></div>
         </div>
         <div class="card"><div class="card-header"><div class="card-title">הזמנות (<span id="res-cnt">0</span>)</div></div>
           <div style="padding:0"><div class="table-wrap"><table>
-            <thead><tr><th>תלמיד</th><th>ספר</th><th>תאריך</th><th>תור</th><th>סטטוס</th><th></th></tr></thead>
+            <thead><tr><th>שואל/ת</th><th>ספר</th><th>תאריך</th><th>תור</th><th>סטטוס</th><th></th></tr></thead>
             <tbody id="res-tbody"></tbody>
           </table></div></div>
         </div>
@@ -1004,7 +1004,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px">
           <div class="stat-highlight"><div class="n" id="al-cnt-od">0</div><div class="l">ספרים באיחור</div></div>
           <div class="stat-highlight" style="background:linear-gradient(135deg,var(--orange),#b84a00)"><div class="n" id="al-cnt-soon">0</div><div class="l">מחזירים תוך 3 ימים</div></div>
-          <div class="stat-highlight" style="background:linear-gradient(135deg,var(--teal),#0e5a50)"><div class="n" id="al-cnt-stu">0</div><div class="l">תלמידים חייבים</div></div>
+          <div class="stat-highlight" style="background:linear-gradient(135deg,var(--teal),#0e5a50)"><div class="n" id="al-cnt-stu">0</div><div class="l">שואלים חייבים</div></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
           <div>
@@ -1044,7 +1044,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
           <div style="margin-right:auto;display:flex;gap:7px;flex-wrap:wrap">
             <button class="btn btn-sm btn-ghost admin-only" onclick="sendOverdueReminders()">📧 תזכורת באיחור</button>
             <button class="btn btn-sm btn-ghost admin-only" onclick="exportBooksExcel()">📊 ייצוא ספרים לאקסל</button>
-            <button class="btn btn-sm btn-ghost admin-only" onclick="exportStudentsExcel()">👥 ייצוא תלמידים לאקסל</button>
+            <button class="btn btn-sm btn-ghost admin-only" onclick="exportStudentsExcel()">👥 ייצוא שואלים לאקסל</button>
             <button class="btn btn-sm btn-ghost admin-only" onclick="exportLoansExcel()">🔄 ייצוא השאלות לאקסל</button>
             <button class="btn btn-sm btn-ghost admin-only" onclick="exportSeriesExcel()" title="קובץ עם שורה אחת לכל סדרה — מתאים ליצירת מדבקות בכמות (Bulk Create) ב-Canva">🏷️ ייצוא סדרות למדבקות</button>
             <button class="btn btn-sm btn-ghost admin-only" onclick="backupToGoogleDrive()">☁️ גיבוי ל-Drive</button>
@@ -1473,7 +1473,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
 <!-- Duplicate students checker -->
 <div class="modal-overlay" id="modal-duplicates">
   <div class="modal" style="width:min(560px,96vw)">
-    <div class="modal-header"><h3>🔍 תלמידים כפולים</h3><button class="modal-close" onclick="closeModal('modal-duplicates')">✕</button></div>
+    <div class="modal-header"><h3>🔍 שואלים כפולים</h3><button class="modal-close" onclick="closeModal('modal-duplicates')">✕</button></div>
     <div class="modal-body">
       <div id="dup-summary" style="font-size:12px;font-weight:700;margin-bottom:10px"></div>
       <p style="font-size:11px;color:var(--muted);margin-bottom:10px">
@@ -1534,7 +1534,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
     <div class="modal-body">
       <div style="display:flex;gap:5px;margin-bottom:14px;background:var(--bg);border-radius:7px;padding:3px;width:fit-content">
         <div class="tab-item active" id="asr-tab-books" onclick="asrTab('books',this)">📚 ספרים</div>
-        <div class="tab-item" id="asr-tab-students" onclick="asrTab('students',this)">👥 תלמידים</div>
+        <div class="tab-item" id="asr-tab-students" onclick="asrTab('students',this)">👥 שואלים</div>
         <div class="tab-item" id="asr-tab-loans" onclick="asrTab('loans',this)">🔄 השאלות</div>
       </div>
       <!-- Books search -->
@@ -1560,7 +1560,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
       <!-- Loans search -->
       <div id="asr-loans" style="display:none">
         <div class="cols2" style="margin-bottom:10px">
-          <div class="field"><label>תלמיד</label><input type="text" id="asr-lstu" oninput="runAdvSearch()" placeholder="שם תלמיד..."></div>
+          <div class="field"><label>שואל/ת</label><input type="text" id="asr-lstu" oninput="runAdvSearch()" placeholder="שם שואל/ת..."></div>
           <div class="field"><label>ספר</label><input type="text" id="asr-lbook" oninput="runAdvSearch()" placeholder="שם ספר..."></div>
         </div>
         <div class="cols3" style="margin-bottom:10px">
@@ -2060,7 +2060,7 @@ function arrToFbObj(arr){
 //  NAVIGATION
 // ════════════════════════════════════════
 let currentView='dashboard';
-const VTITLES={dashboard:'לוח בקרה',loans:'השאלה / החזרה',books:'ספרים',students:'תלמידים',reservations:'הזמנות',alerts:'התראות איחור',labels:'מדבקות ברקוד',roster:'תורנויות ספרנים',reports:'דוחות',settings:'הגדרות'};
+const VTITLES={dashboard:'לוח בקרה',loans:'השאלה / החזרה',books:'ספרים',students:'שואלים',reservations:'הזמנות',alerts:'התראות איחור',labels:'מדבקות ברקוד',roster:'תורנויות ספרנים',reports:'דוחות',settings:'הגדרות'};
 function showView(name,el){
   currentView=name;
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
@@ -2638,7 +2638,7 @@ function renderStudents(){
         <button class="btn btn-xs btn-ghost" onclick="showStudentDetail(${s.id})">פרופיל</button>
         <button class="btn btn-xs btn-ghost" onclick="editStudent(${s.id})">✏️</button>
         <button class="btn btn-xs" style="background:var(--accent);color:#fff" onclick="quickLoanStudent(${s.id})" title="השאל ספר">📤</button>
-        <button class="btn btn-xs btn-danger admin-only" onclick="delStudent(${s.id})" title="מחק תלמיד/ה (מנהל בלבד)">🗑</button>
+        <button class="btn btn-xs btn-danger admin-only" onclick="delStudent(${s.id})" title="מחק שואל/ת (מנהל בלבד)">🗑</button>
       </div></td>
     </tr>`;
   }).join('')||`<tr><td colspan="7"><div class="empty-state"><div class="eicon">👥</div><h3>אין משאילים</h3></div></td></tr>`;
@@ -2690,7 +2690,7 @@ function bulkDeleteSelected(){
   // Check for active loans before deleting
   const withLoans=DB.students.filter(s=>bulkSelectedIds.has(s.id)&&DB.loans.some(l=>l.studentId===s.id&&(l.status==='active'||l.status==='overdue')));
   if(withLoans.length){
-    if(!confirm(withLoans.length+' תלמידים מהנבחרים יש להם ספרים מושאלים עדיין. בכל זאת למחוק?'))return;
+    if(!confirm(withLoans.length+' שואלים מהנבחרים יש להם ספרים מושאלים עדיין. בכל זאת למחוק?'))return;
   }
   DB.students=DB.students.filter(s=>!bulkSelectedIds.has(s.id));
   addAct(`מחיקה מרוכזת: ${bulkSelectedIds.size} תלמידים/אנשי צוות`,'#c0392b');
@@ -2718,7 +2718,7 @@ function findDuplicateStudentGroups(){
 let dupState=[];
 function openDuplicatesModal(){
   const groups=findDuplicateStudentGroups();
-  if(!groups.length){alert('לא נמצאו תלמידים כפולים 🎉');return;}
+  if(!groups.length){alert('לא נמצאו שואלים כפולים 🎉');return;}
   dupState=groups.map(g=>({
     students:g.map((s,i)=>({
       student:s,
@@ -2772,7 +2772,7 @@ function applyDuplicatesDelete(){
     if(!confirm(`למחוק ${toDelete.length} רשומות כפולות?`))return;
   }
   DB.students=DB.students.filter(s=>!toDelete.includes(s.id));
-  addAct(`נוקו ${toDelete.length} רשומות תלמידים כפולות`,'#c0392b');
+  addAct(`נוקו ${toDelete.length} רשומות שואלים כפולות`,'#c0392b');
   saveDB();
   closeModal('modal-duplicates');
   renderStudents();
@@ -3076,13 +3076,13 @@ function importEmailsExcel(event){
       });
 
       if(updated>0){
-        addAct(`יובאו אימיילים ל-${updated} תלמידים`,'#1a7a6e');
+        addAct(`יובאו אימיילים ל-${updated} שואלים`,'#1a7a6e');
         saveDB();
         if(currentView==='students')renderStudents();
       }
-      let msg=`✅ עודכנו ${updated} כרטיסי תלמידים עם אימייל.\nלא נוצרו תלמידים חדשים — הקובץ רק עדכן תלמידים קיימים.`;
-      if(noMatch>0)msg+=`\n⚠️ ${noMatch} שורות: לא נמצא/ה תלמיד/ה בשם הזה בקטלוג — ייתכן הבדל באיות:\n${noMatchNames.join(', ')}`;
-      if(ambiguous>0)msg+=`\n⚠️ ${ambiguous} שורות: השם משויך ליותר מתלמיד/ה אחד — הוסיפי עמודת "כיתה" לקובץ כדי להבחין ביניהם:\n${ambiguousNames.join(', ')}`;
+      let msg=`✅ עודכנו ${updated} כרטיסי שואלים עם אימייל.\nלא נוצרו שואלים חדשים — הקובץ רק עדכן שואלים קיימים.`;
+      if(noMatch>0)msg+=`\n⚠️ ${noMatch} שורות: לא נמצא/ה שואל/ת בשם הזה בקטלוג — ייתכן הבדל באיות:\n${noMatchNames.join(', ')}`;
+      if(ambiguous>0)msg+=`\n⚠️ ${ambiguous} שורות: השם משויך ליותר משואל/ת אחד — הוסיפי עמודת "כיתה" לקובץ כדי להבחין ביניהם:\n${ambiguousNames.join(', ')}`;
       if(badRows>0)msg+=`\n⚠️ ${badRows} שורות דולגו (אימייל חסר/לא תקין או שם ריק).`;
       alert(msg);
     } catch(err){
@@ -3122,7 +3122,7 @@ function importNameFixExcel(event){
         if(cells.some(c=>COL_CARD.includes(c))){headerRowIdx=i;break;}
       }
       if(headerRowIdx===-1){
-        alert('לא נמצאה עמודת "כרטיס" בקובץ.\nהקובץ חייב לכלול את מספר הכרטיס המדויק כפי שמופיע בקטלוג (אפשר לקבל אותו מ"ייצוא תלמידים לאקסל" בדוחות).');
+        alert('לא נמצאה עמודת "כרטיס" בקובץ.\nהקובץ חייב לכלול את מספר הכרטיס המדויק כפי שמופיע בקטלוג (אפשר לקבל אותו מ"ייצוא שואלים לאקסל" בדוחות).');
         return;
       }
       const headerRow=rawRows[headerRowIdx];
@@ -3164,11 +3164,11 @@ function importNameFixExcel(event){
       });
 
       if(updated>0){
-        addAct(`תוקנו שם/אימייל ל-${updated} תלמידים (לפי מספר כרטיס)`,'#1a7a6e');
+        addAct(`תוקנו שם/אימייל ל-${updated} שואלים (לפי מספר כרטיס)`,'#1a7a6e');
         saveDB();
         if(currentView==='students')renderStudents();
       }
-      let msg=`✅ עודכנו ${updated} כרטיסי תלמידים (שם ו/או אימייל).`;
+      let msg=`✅ עודכנו ${updated} כרטיסי שואלים (שם ו/או אימייל).`;
       if(noMatch>0)msg+=`\n⚠️ ${noMatch} מספרי כרטיס לא נמצאו בקטלוג:\n${noMatchCards.join(', ')}`;
       alert(msg);
     } catch(err){
@@ -3281,14 +3281,14 @@ function applyStudentSync(){
 function delStudent(id){
   const student=DB.students.find(s=>s.id===id);if(!student)return;
   if(DB.loans.some(l=>l.studentId===id&&(l.status==='active'||l.status==='overdue'))){
-    alert('לא ניתן למחוק תלמיד/ה שיש לו/ה ספרים מושאלים כרגע. יש להחזיר את כל הספרים תחילה.');
+    alert('לא ניתן למחוק שואל/ת שיש לו/ה ספרים מושאלים כרגע. יש להחזיר את כל הספרים תחילה.');
     return;
   }
-  if(!confirm(`למחוק את ${student.first} ${student.last} מרשימת התלמידים?`))return;
+  if(!confirm(`למחוק את ${student.first} ${student.last} מרשימת השואלים?`))return;
   DB.students=DB.students.filter(s=>s.id!==id);
   DB.reservations=DB.reservations.filter(r=>r.studentId!==id);
   bulkSelectedIds.delete(id);
-  addAct(`${student.first} ${student.last} נמחק/ה מרשימת התלמידים`,'#c0392b');
+  addAct(`${student.first} ${student.last} נמחק/ה מרשימת השואלים`,'#c0392b');
   renderStudents();renderRes();
   saveDB();
 }
@@ -3348,12 +3348,12 @@ function exportStudentsExcel(){
     const tl=DB.loans.filter(l=>l.studentId===s.id).length;
     rows.push([s.first,s.last,s.cls||'',s.roleText||'תלמיד',s.card,s.phone||'',s.email||'',al,tl]);
   });
-  dlExcel(rows,'תלמידים_'+new Date().toLocaleDateString('he-IL').replace(/\//g,'-')+'.xlsx','students');
+  dlExcel(rows,'שואלים_'+new Date().toLocaleDateString('he-IL').replace(/\//g,'-')+'.xlsx','students');
 }
 
 function exportLoansExcel(){
   if(!DB){alert('אין נתונים');return;}
-  const rows=[['תלמיד','כיתה','ספר','מחבר','ברקוד','תאריך השאלה','תאריך החזרה צפוי','תאריך החזרה בפועל','סטטוס','ימי איחור']];
+  const rows=[['שואל/ת','כיתה','ספר','מחבר','ברקוד','תאריך השאלה','תאריך החזרה צפוי','תאריך החזרה בפועל','סטטוס','ימי איחור']];
   DB.loans.forEach(l=>{
     const s=DB.students.find(x=>x.id===l.studentId);
     const b=DB.books.find(x=>x.id===l.bookId);
@@ -3517,14 +3517,14 @@ function sendOverdueReminders(){
   const emails=[...new Set(Object.keys(byStudent).map(sid=>DB.students.find(x=>x.id===parseInt(sid))?.email).filter(Boolean))];
   const missing=Object.keys(byStudent).length-emails.length;
   window.open('mailto:?bcc='+encodeURIComponent(emails.join(','))+'&subject='+subject+'&body='+body);
-  if(emails.length&&missing>0)alert(`נפתח לקוח מייל עם ${emails.length} כתובות ב-BCC.\n${missing} תלמיד/ה באיחור ללא אימייל שמור — יש להוסיף ידנית או להכניס להם אימייל בכרטיס התלמיד/ה.`);
+  if(emails.length&&missing>0)alert(`נפתח לקוח מייל עם ${emails.length} כתובות ב-BCC.\n${missing} שואל/ת באיחור ללא אימייל שמור — יש להוסיף ידנית או להכניס להם אימייל בכרטיס השואל/ת.`);
   else if(emails.length)alert(`נפתח לקוח מייל עם ${emails.length} כתובות ב-BCC.`);
-  else alert('לאף אחד מהתלמידים באיחור אין אימייל שמור.\nנפתח לקוח מייל עם הרשימה — ניתן להוסיף כתובות ידנית, או להכניס אימיילים בכרטיסי התלמידים לפעם הבאה.');
+  else alert('לאף אחד מהשואלים באיחור אין אימייל שמור.\nנפתח לקוח מייל עם הרשימה — ניתן להוסיף כתובות ידנית, או להכניס אימיילים בכרטיסי השואלים לפעם הבאה.');
 }
 // Personalized reminder for a single student — all their overdue books.
 function emailOneStudentReminder(studentId){
   const s=DB.students.find(x=>x.id===studentId);if(!s)return;
-  if(!s.email){alert(`ל-${s.first} ${s.last} אין אימייל שמור בכרטיס. ניתן להוסיף דרך עריכת התלמיד/ה.`);return;}
+  if(!s.email){alert(`ל-${s.first} ${s.last} אין אימייל שמור בכרטיס. ניתן להוסיף דרך עריכת השואל/ת.`);return;}
   const loans=DB.loans.filter(l=>l.status==='overdue'&&l.studentId===studentId);
   if(!loans.length)return;
   const booksList=loans.map(l=>{
@@ -3682,7 +3682,7 @@ function renderStudentPicker(filter){
   const el=document.getElementById('loan-s-picker');if(!el)return;
   const list=getLoanPickerCandidates(filter);
   loanPickerIndex=-1;
-  if(!list.length){el.innerHTML=`<div class="loan-s-picker-empty">לא נמצאו תלמידים</div>`;return;}
+  if(!list.length){el.innerHTML=`<div class="loan-s-picker-empty">לא נמצאו שואלים</div>`;return;}
   el.innerHTML=list.map(s=>{
     const isTeacher=(s.role||'student')==='teacher';
     const sub=isTeacher?(s.roleText||'מורה'):(s.cls||'');
@@ -3954,8 +3954,8 @@ function doLoan(){
   // the field is always empty and ready before the next scan.
   const bVal=document.getElementById('loan-b').value;
   document.getElementById('loan-b').value='';loanBookPreview('');
-  if(!sVal.trim()){showFB('נא להזין שם תלמיד/ה','warning');document.getElementById('loan-s').focus();return;}
-  const student=findStudent(sVal);if(!student){showFB('תלמיד לא נמצא','warning');document.getElementById('loan-s').focus();return;}
+  if(!sVal.trim()){showFB('נא להזין שם שואל/ת','warning');document.getElementById('loan-s').focus();return;}
+  const student=findStudent(sVal);if(!student){showFB('שואל/ת לא נמצא/ת','warning');document.getElementById('loan-s').focus();return;}
   const al=DB.loans.filter(l=>(l.status==='active'||l.status==='overdue')&&l.studentId===student.id).length;
   const maxForStudent=getStudentMaxBooks(student);
   if(al>=maxForStudent){showFB(`${student.first} כבר שאל/ה ${al} ספרים (מקסימום ${maxForStudent})`,'warning');return;}
@@ -4064,7 +4064,7 @@ function renderRes(){
     return`<tr><td style="font-size:11px">${esc(s?.first+' '+s?.last)}</td><td style="font-size:11px">${esc(b?.title)}</td><td style="font-size:10px">${fmtDate(r.date)}</td><td style="text-align:center">${pos>0?pos:'–'}</td><td>${badge}</td><td>${isTerminal?'':`<button class="btn btn-xs btn-danger" onclick="cancelRes(${r.id})">ביטול</button>`}</td></tr>`;
   }).join('')||`<tr><td colspan="6"><div class="empty-state"><div class="eicon">📋</div><h3>אין הזמנות</h3></div></td></tr>`;
 }
-function addRes(){const sn=document.getElementById('rs-s').value.trim(),bn=document.getElementById('rs-b').value.trim();const s=DB.students.find(x=>x.first+' '+x.last===sn),b=DB.books.find(x=>x.title===bn);if(!s||!b){alert('בחר תלמיד וספר מהרשימות');return;}DB._ids.res++;DB.reservations.push({id:DB._ids.res,bookId:b.id,studentId:s.id,date:todayStr(),status:'waiting'});document.getElementById('rs-s').value='';document.getElementById('rs-b').value='';saveDB();}
+function addRes(){const sn=document.getElementById('rs-s').value.trim(),bn=document.getElementById('rs-b').value.trim();const s=DB.students.find(x=>x.first+' '+x.last===sn),b=DB.books.find(x=>x.title===bn);if(!s||!b){alert('בחר שואל/ת וספר מהרשימות');return;}DB._ids.res++;DB.reservations.push({id:DB._ids.res,bookId:b.id,studentId:s.id,date:todayStr(),status:'waiting'});document.getElementById('rs-s').value='';document.getElementById('rs-b').value='';saveDB();}
 function cancelRes(id){const r=DB.reservations.find(x=>x.id===id);if(r)r.status='cancelled';saveDB();}
 
 // ════════════════════════════════════════
@@ -4310,7 +4310,7 @@ function renderReports(){
   if(hl) hl.innerHTML=`
     <div class="stat-highlight"><div class="n">${totalLoans}</div><div class="l">סה"כ השאלות</div></div>
     <div class="stat-highlight" style="background:linear-gradient(135deg,#27ae60,#1a6e3a)"><div class="n">${returnRate}%</div><div class="l">אחוז החזרה</div></div>
-    <div class="stat-highlight" style="background:linear-gradient(135deg,#8e44ad,#5a2a7a)"><div class="n">${avgLoansPerStudent}</div><div class="l">ממוצע לתלמיד</div></div>
+    <div class="stat-highlight" style="background:linear-gradient(135deg,#8e44ad,#5a2a7a)"><div class="n">${avgLoansPerStudent}</div><div class="l">ממוצע לשואל/ת</div></div>
     <div class="stat-highlight" style="background:linear-gradient(135deg,#d35400,#8a3000)"><div class="n">${activeLoans}</div><div class="l">מושאל כעת</div></div>`;
 
   // ── By group (bar chart) ──
@@ -4680,7 +4680,7 @@ function runAdvSearch(){
       return true;
     });
     count=list.length;
-    html=`<table><thead><tr><th>תלמיד</th><th>ספר</th><th>השאלה</th><th>יעד</th><th>סטטוס</th><th></th></tr></thead><tbody>`+
+    html=`<table><thead><tr><th>שואל/ת</th><th>ספר</th><th>השאלה</th><th>יעד</th><th>סטטוס</th><th></th></tr></thead><tbody>`+
       list.map(l=>{
         const s=DB.students.find(x=>x.id===l.studentId),b=DB.books.find(x=>x.id===l.bookId);
         const badge=l.status==='overdue'?`<span class="badge badge-red">איחור</span>`:l.status==='returned'?`<span class="badge badge-gray">הוחזר</span>`:`<span class="badge badge-green">פעיל</span>`;
@@ -4705,7 +4705,7 @@ function exportAdvResults(){
   } else if(asrMode==='students'){
     rows=DB.students.map(s=>({שם:s.first+' '+s.last,כיתה:s.cls,כרטיס:s.card,השאלות_פעילות:DB.loans.filter(l=>(l.status==='active'||l.status==='overdue')&&l.studentId===s.id).length,סה_כ:DB.loans.filter(l=>l.studentId===s.id).length}));
   } else {
-    rows=DB.loans.map(l=>{const s=DB.students.find(x=>x.id===l.studentId),b=DB.books.find(x=>x.id===l.bookId);return{תלמיד:s?.first+' '+s?.last,כיתה:s?.cls,ספר:b?.title,תאריך_השאלה:l.loanDate,תאריך_יעד:l.dueDate,תאריך_החזרה:l.returnDate||'',סטטוס:l.status};});
+    rows=DB.loans.map(l=>{const s=DB.students.find(x=>x.id===l.studentId),b=DB.books.find(x=>x.id===l.bookId);return{'שואל/ת':s?.first+' '+s?.last,כיתה:s?.cls,ספר:b?.title,תאריך_השאלה:l.loanDate,תאריך_יעד:l.dueDate,תאריך_החזרה:l.returnDate||'',סטטוס:l.status};});
   }
   const ws=XLSX.utils.json_to_sheet(rows);
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'נתונים');
@@ -6344,7 +6344,7 @@ function emailBackup(){
   const body=encodeURIComponent(
     'שלום,\nמצורף גיבוי נתוני הספרייה.\n\n'+
     'תאריך: '+new Date().toLocaleString('he-IL')+'\n'+
-    'ספרים: '+(DB.books?.length||0)+' | תלמידים: '+(DB.students?.length||0)+'\n\n'+
+    'ספרים: '+(DB.books?.length||0)+' | שואלים: '+(DB.students?.length||0)+'\n\n'+
     'הקובץ הורד אוטומטית למחשב שלך.'
   );
   window.open('mailto:'+adminEmail+'?subject='+subject+'&body='+body);
