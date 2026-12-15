@@ -859,6 +859,8 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
           <input type="file" id="xl-import" accept=".xlsx,.xls,.csv" style="display:none" onchange="importStudentsExcel(event)">
           <button class="btn btn-sm btn-ghost admin-only" onclick="document.getElementById('xl-import-emails').click()" title="קובץ עם שם + אימייל — מעדכן כרטיסי תלמידים קיימים, לא יוצר כפילויות">📧 ייבוא אימיילים</button>
           <input type="file" id="xl-import-emails" accept=".xlsx,.xls,.csv" style="display:none" onchange="importEmailsExcel(event)">
+          <button class="btn btn-sm btn-ghost admin-only" onclick="document.getElementById('xl-import-namefix').click()" title="קובץ עם מספר כרטיס + שם/אימייל מתוקן — מעדכן לפי כרטיס (חד-משמעי), לא לפי שם">✏️ תיקון שמות לפי כרטיס</button>
+          <input type="file" id="xl-import-namefix" accept=".xlsx,.xls,.csv" style="display:none" onchange="importNameFixExcel(event)">
           <button class="btn btn-sm btn-ghost admin-only" onclick="openPromoteModal()" title="העלאת שכבה לכל בית הספר">🎓 העלאת שכבה</button>
           <button class="btn btn-sm btn-ghost admin-only" onclick="openAddStudent('teacher')">+ מורה / צוות</button>
           <button class="btn btn-sm btn-primary admin-only" onclick="openAddStudent('student')">+ תלמיד</button>
@@ -3082,6 +3084,92 @@ function importEmailsExcel(event){
       if(noMatch>0)msg+=`\n⚠️ ${noMatch} שורות: לא נמצא/ה תלמיד/ה בשם הזה בקטלוג — ייתכן הבדל באיות:\n${noMatchNames.join(', ')}`;
       if(ambiguous>0)msg+=`\n⚠️ ${ambiguous} שורות: השם משויך ליותר מתלמיד/ה אחד — הוסיפי עמודת "כיתה" לקובץ כדי להבחין ביניהם:\n${ambiguousNames.join(', ')}`;
       if(badRows>0)msg+=`\n⚠️ ${badRows} שורות דולגו (אימייל חסר/לא תקין או שם ריק).`;
+      alert(msg);
+    } catch(err){
+      alert('שגיאה בקריאת הקובץ: ' + err.message);
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ── Fix names/emails by card number — unlike importEmailsExcel (matches by
+// name, so it can't fix a name that's spelled wrong), this matches by the
+// unique card number, so it can correct the name itself too. ──
+function importNameFixExcel(event){
+  if(!isAdminVerified){alert('פעולה זו מיועדת למנהל בלבד');return;}
+  const file=event.target.files[0];
+  if(!file)return;
+  event.target.value='';
+
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+
+      const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,'').replace(/['"]/g,'');
+      const COL_CARD =['כרטיס','card','מספרכרטיס','id'];
+      const COL_FIRST=['שםפרטי','first','firstname','שם_פרטי','פרטי'];
+      const COL_LAST =['שםמשפחה','last','lastname','שם_משפחה','משפחה'];
+      const COL_EMAIL=['אימייל','מייל','email','דואראלקטרוני','כתובתמייל'];
+
+      const rawRows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      if(!rawRows.length){alert('הקובץ ריק או לא נקרא כהלכה');return;}
+      let headerRowIdx=-1;
+      for(let i=0;i<Math.min(30,rawRows.length);i++){
+        const cells=rawRows[i].map(norm);
+        if(cells.some(c=>COL_CARD.includes(c))){headerRowIdx=i;break;}
+      }
+      if(headerRowIdx===-1){
+        alert('לא נמצאה עמודת "כרטיס" בקובץ.\nהקובץ חייב לכלול את מספר הכרטיס המדויק כפי שמופיע בקטלוג (אפשר לקבל אותו מ"ייצוא תלמידים לאקסל" בדוחות).');
+        return;
+      }
+      const headerRow=rawRows[headerRowIdx];
+      const rows=rawRows.slice(headerRowIdx+1)
+        .map(r=>{const obj={};headerRow.forEach((h,idx)=>{obj[h]=r[idx]!==undefined?r[idx]:'';});return obj;})
+        .filter(r=>Object.values(r).some(v=>String(v).trim()!==''));
+      if(!rows.length){alert('לא נמצאו שורות נתונים מתחת לכותרות');return;}
+
+      const findCol=(keys,row)=>{
+        const rowKeys=Object.keys(row);
+        for(const rk of rowKeys){if(keys.includes(norm(rk)))return rk;}
+        return null;
+      };
+      const firstRow=rows[0];
+      const cCard =findCol(COL_CARD, firstRow);
+      const cFirst=findCol(COL_FIRST,firstRow);
+      const cLast =findCol(COL_LAST, firstRow);
+      const cEmail=findCol(COL_EMAIL,firstRow);
+      if(!cFirst&&!cLast&&!cEmail){alert('לא נמצאה אף עמודה לעדכון (שם פרטי / שם משפחה / אימייל)');return;}
+
+      const byCard={};
+      DB.students.forEach(s=>{byCard[String(s.card).trim()]=s;});
+
+      let updated=0,noMatch=0;
+      const noMatchCards=[];
+      rows.forEach(row=>{
+        const card=String(row[cCard]||'').trim();
+        if(!card)return;
+        const s=byCard[card];
+        if(!s){noMatch++;noMatchCards.push(card);return;}
+        let changed=false;
+        if(cFirst){const v=String(row[cFirst]||'').trim();if(v&&v!==s.first){s.first=v;changed=true;}}
+        if(cLast){const v=String(row[cLast]||'').trim();if(v&&v!==s.last){s.last=v;changed=true;}}
+        if(cEmail){
+          const v=String(row[cEmail]||'').trim();
+          if(v&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)&&v!==s.email){s.email=v;changed=true;}
+        }
+        if(changed)updated++;
+      });
+
+      if(updated>0){
+        addAct(`תוקנו שם/אימייל ל-${updated} תלמידים (לפי מספר כרטיס)`,'#1a7a6e');
+        saveDB();
+        if(currentView==='students')renderStudents();
+      }
+      let msg=`✅ עודכנו ${updated} כרטיסי תלמידים (שם ו/או אימייל).`;
+      if(noMatch>0)msg+=`\n⚠️ ${noMatch} מספרי כרטיס לא נמצאו בקטלוג:\n${noMatchCards.join(', ')}`;
       alert(msg);
     } catch(err){
       alert('שגיאה בקריאת הקובץ: ' + err.message);
