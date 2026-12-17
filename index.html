@@ -771,6 +771,7 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
           <button class="btn btn-sm btn-ghost admin-only" onclick="openFindReplace()">🔄 חיפוש והחלפה</button>
           <button class="btn btn-sm btn-ghost admin-only" id="pending-books-filter-btn" onclick="togglePendingOnlyFilter()" title="הצג רק ספרים שהוכנסו ע״י ספרנים וממתינים לאישור">⏳ ספרים לאישור (<span id="pending-books-filter-count">0</span>)</button>
           <button class="btn btn-sm btn-ghost admin-only" onclick="openBarcodeCollisionsModal()" title="בדוק אם שני ספרים שונים מקבלים בטעות אותו ברקוד">🔍 בדוק התנגשויות ברקוד</button>
+          <button class="btn btn-sm btn-ghost admin-only" onclick="openBookDuplicatesModal()" title="מצא ספרים שהוכנסו פעמיים בטעות ומזג אותם לרשומה אחת עם כמה עותקים">🔀 מזג ספרים כפולים</button>
               <button class="btn btn-sm btn-ghost" onclick="exportBooks()">⬇ ייצוא</button>
               <button class="btn btn-sm btn-primary admin-only librarian-only" onclick="openAddBookModal()">+ ספר</button>
             </div>
@@ -1362,6 +1363,24 @@ body.is-admin input.admin-only,body.is-admin input.librarian-only,body.is-librar
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost btn-sm" onclick="closeModal('modal-barcode-collisions')">סגור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Merge duplicate books -->
+<div class="modal-overlay" id="modal-book-duplicates">
+  <div class="modal" style="width:min(620px,96vw)">
+    <div class="modal-header"><h3>🔀 מזג ספרים כפולים</h3><button class="modal-close" onclick="closeModal('modal-book-duplicates')">✕</button></div>
+    <div class="modal-body">
+      <div id="bdup-summary" style="font-size:12px;font-weight:700;margin-bottom:10px"></div>
+      <p style="font-size:11px;color:var(--muted);margin-bottom:10px">
+        נמצאו ספרים עם אותו שם בדיוק. בכל קבוצה בחרי לאיזו רשומה למזג את השאר — העותקים (וגם ההשאלות הפעילות) של הרשומות הממוזגות יעברו לרשומה הנבחרת, והכפילות תימחק.
+      </p>
+      <div id="bdup-groups-list" style="max-height:380px;overflow-y:auto"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modal-book-duplicates')">ביטול</button>
+      <button class="btn btn-primary btn-sm" id="bdup-apply-btn" onclick="applyBookMerges()">🔀 מזג ספרים נבחרים</button>
     </div>
   </div>
 </div>
@@ -2581,6 +2600,117 @@ function delBook(id){
   addAct(`הספר "${book.title}" נמחק מהקטלוג`,'#c0392b');
   renderBooks();renderRes();renderLabelList();rebuildPrint();upMini();savePrintQueue();
   saveDB();
+}
+// ════════════════════════════════════════
+//  MERGE DUPLICATE BOOKS — same title entered twice (or more) by mistake.
+//  Unlike delBook, this doesn't just drop the extra record: its copies
+//  (and any loans/reservations pointing at it) are transplanted onto the
+//  surviving book first, so an active loan on the "duplicate" copy keeps
+//  working after the merge.
+// ════════════════════════════════════════
+function findDuplicateBookGroups(){
+  const groups={};
+  DB.books.forEach(b=>{
+    const key=normNameKey(b.title);
+    if(!key)return;
+    (groups[key]=groups[key]||[]).push(b);
+  });
+  return Object.values(groups).filter(g=>g.length>1);
+}
+let bdupState=[];
+function openBookDuplicatesModal(){
+  const groups=findDuplicateBookGroups();
+  if(!groups.length){alert('לא נמצאו ספרים כפולים 🎉');return;}
+  bdupState=groups.map(g=>({
+    keepId:g[0].id, // default: keep the oldest (first-entered) record
+    books:g.map(b=>({
+      book:b,
+      checked:true, // merge into the kept record by default
+      activeLoans:DB.loans.filter(l=>l.bookId===b.id&&(l.status==='active'||l.status==='overdue')).length,
+    }))
+  }));
+  renderBookDuplicatesReview();
+  openModal('modal-book-duplicates');
+}
+function bdupSetKeep(gi,bookId){bdupState[gi].keepId=bookId;renderBookDuplicatesReview();}
+function toggleBdupCheck(gi,bookId,checked){
+  const it=bdupState[gi].books.find(x=>x.book.id===bookId);
+  if(it)it.checked=checked;
+  updateBdupSelectedCount();
+}
+function renderBookDuplicatesReview(){
+  const el=document.getElementById('bdup-groups-list');
+  const totalDup=bdupState.reduce((sum,g)=>sum+g.books.length-1,0);
+  document.getElementById('bdup-summary').textContent=`נמצאו ${bdupState.length} קבוצות של ספרים כפולים (${totalDup} רשומות למיזוג בסה"כ).`;
+  el.innerHTML=bdupState.map((g,gi)=>`
+    <div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--surface2)">
+      <div style="font-size:12px;font-weight:700;margin-bottom:6px">${esc(g.books[0].book.title)}</div>
+      ${g.books.map(it=>`
+        <div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:11px">
+          <input type="radio" name="bdup-keep-${gi}" ${g.keepId===it.book.id?'checked':''} onchange="bdupSetKeep(${gi},${it.book.id})" title="להשאיר רשומה זו">
+          <span>${esc(it.book.title)} · ברקוד: ${esc(it.book.barcode)} · ${it.book.copies.length} עותקים</span>
+          <span style="color:var(--muted)">${it.activeLoans?'(' +it.activeLoans+' מושאלים כרגע ⚠️)':''}</span>
+          ${g.keepId!==it.book.id?`<label style="margin-right:auto;display:flex;align-items:center;gap:4px"><input type="checkbox" ${it.checked?'checked':''} onchange="toggleBdupCheck(${gi},${it.book.id},this.checked)">מזג</label>`:'<span style="margin-right:auto;color:var(--teal);font-weight:700">נשאר</span>'}
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+  updateBdupSelectedCount();
+}
+function updateBdupSelectedCount(){
+  const cnt=bdupState.reduce((sum,g)=>sum+g.books.filter(it=>it.checked&&it.book.id!==g.keepId).length,0);
+  const btn=document.getElementById('bdup-apply-btn');
+  if(btn){
+    btn.textContent=`🔀 מזג ${cnt} ספרים נבחרים`;
+    btn.disabled=cnt===0;
+    btn.style.opacity=cnt===0?.5:1;
+  }
+}
+// Transplants `merge`'s copies (renumbered to avoid clashing with `keep`'s
+// own copy numbers) onto `keep`, re-points every loan/reservation that
+// referenced `merge` to `keep`, and removes `merge` from the catalog.
+// Returns false (and alerts) without changing anything if any of the
+// incoming copies share an exact barcode with one `keep` already has.
+function mergeBookInto(keepId,mergeId){
+  if(keepId===mergeId)return true;
+  const keep=DB.books.find(b=>b.id===keepId),merge=DB.books.find(b=>b.id===mergeId);
+  if(!keep||!merge)return true;
+  let nextNum=keep.copies.reduce((max,c)=>Math.max(max,c.num),0)+1;
+  const numMap={};
+  const incoming=merge.copies.map(c=>{numMap[c.num]=nextNum;return{...c,num:nextNum++};});
+  const collisions=incoming.filter(c=>keep.copies.some(kc=>kc.bc===c.bc));
+  if(collisions.length){
+    alert(`לא ניתן למזג את "${merge.title}" — יש התנגשות ברקוד בין העותקים: ${collisions.map(c=>c.bc).join(', ')}.\nיש לתקן את הברקוד הכפול תחילה (📑 עותקים).`);
+    return false;
+  }
+  keep.copies=keep.copies.concat(incoming);
+  keep.loanCount=(keep.loanCount||0)+(merge.loanCount||0);
+  DB.loans.forEach(l=>{
+    if(l.bookId===mergeId){
+      l.bookId=keepId;
+      if(numMap[l.copyNum]!=null)l.copyNum=numMap[l.copyNum];
+    }
+  });
+  DB.reservations.forEach(r=>{if(r.bookId===mergeId)r.bookId=keepId;});
+  printQueueIds.delete(mergeId);
+  labelBooks=labelBooks.filter(l=>l.barcode!==merge.barcode);
+  DB.books=DB.books.filter(b=>b.id!==mergeId);
+  addAct(`מיזוג ספרים: "${merge.title}" מוזג לתוך "${keep.title}" (${incoming.length} עותקים הועברו)`,'#8e44ad');
+  return true;
+}
+function applyBookMerges(){
+  const pairs=[];
+  bdupState.forEach(g=>g.books.forEach(it=>{if(it.checked&&it.book.id!==g.keepId)pairs.push({keepId:g.keepId,mergeId:it.book.id});}));
+  if(!pairs.length)return;
+  const withLoans=pairs.filter(p=>DB.loans.some(l=>l.bookId===p.mergeId&&(l.status==='active'||l.status==='overdue')));
+  if(withLoans.length&&!confirm(`${withLoans.length} מהספרים שנבחרו יש להם השאלות פעילות כרגע — הן יועברו לרשומה הנשארת ויישארו תקינות. להמשיך במיזוג?`))return;
+  else if(!withLoans.length&&!confirm(`למזג ${pairs.length} ספרים כפולים?`))return;
+  let merged=0;
+  pairs.forEach(p=>{if(mergeBookInto(p.keepId,p.mergeId))merged++;});
+  saveDB();
+  closeModal('modal-book-duplicates');
+  renderBooks();renderLoans();renderRes();renderLabelList();rebuildPrint();upMini();savePrintQueue();
+  if(merged<pairs.length)alert(`מוזגו ${merged} מתוך ${pairs.length} — חלק דולגו עקב התנגשות ברקוד (ראו הודעה קודמת).`);
 }
 function approveBook(id){
   const book=DB.books.find(b=>b.id===id);if(!book||!book.pendingApproval)return;
