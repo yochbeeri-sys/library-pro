@@ -1823,6 +1823,11 @@ const FB_CONFIG = {
 let fbApp = null, fbDb = null, fbAuth = null;
 let currentAdmin = null; // Firebase auth user when admin is logged in
 let currentLibId=null, currentLibRef=null;
+// Floor for auto-generated book barcodes — keeps freshly-added books' numbers
+// safely above the range still used by the physical collection's existing
+// (not-yet-entered-in-the-system) printed stickers, so the two don't collide
+// once the old stock is catalogued later.
+const BOOK_BARCODE_FLOOR=6000;
 let DB={books:[],students:[],loans:[],reservations:[],actLog:[],settings:{school:'',loanDays:14,maxBooks:2,maxBooksTeacher:6,maxBooksHelper:3,maxBooksLibrarian:4,logo:null},dutyRoster:{rows:['שעה 1','שעה 2','הפסקה גדולה','שעה 4'],cells:{}},_ids:{book:100,student:1000,loan:1,res:1}};
 let unsubscribe=null;
 // ═══ ALL STATE VARS UP TOP (prevents TDZ errors) ═══
@@ -1962,6 +1967,10 @@ function enterLibrary(id){
     DB.books.forEach(b=>{
       if(!b.dateAdded){b.dateAdded=today;migrated=true;}
     });
+    // One-time bump: keep the auto-barcode counter above BOOK_BARCODE_FLOOR
+    // so newly-added books never land on a number still in use by old,
+    // not-yet-catalogued stock.
+    if(DB._ids.book<BOOK_BARCODE_FLOOR){DB._ids.book=BOOK_BARCODE_FLOOR;migrated=true;}
     // Don't let this automatic migration save clobber a write already in
     // flight. Every listener fire re-runs this migration check, and with a
     // large, old catalog there is almost always at least one book missing
@@ -6776,15 +6785,15 @@ function biRenderPreview(){
 function biDoImport(){
   const m={};Object.keys(BI_FIELDS).forEach(f=>{const el=document.getElementById('bimap-'+f);if(el)m[f]=el.value;});
   if(!m.title){alert('חובה למפות את עמודת שם הספר');return;}
-  let added=0,skipped=0,errors=[];
+  let added=0,skipped=0,errors=[],renumbered=[];
   biRawRows.forEach((row,idx)=>{
     const title=(m.title?row[m.title]||'':'').trim();
     if(!title){skipped++;return;}
     if(DB.books.find(b=>b.title.trim()===title)){skipped++;return;}
     try{
       DB._ids.book++;
+      const bookId=DB._ids.book;
       const bcRaw=m.barcode?row[m.barcode]?.trim():'';
-      const bc=bcRaw||String(DB._ids.book).padStart(4,'0');
       const secRaw=m.section?row[m.section]?.trim():'';
       const shelfRaw=m.shelf?row[m.shelf]?.trim():'';
       let section='א',shelf='001';
@@ -6792,10 +6801,21 @@ function biDoImport(){
       else if(secRaw){const parts=secRaw.split(/[\-\s]+/);section=parts[0]||'א';shelf=parts[1]||'001';}
       const nc=Math.min(50,Math.max(1,parseInt(m.copies?row[m.copies]:'')||1));
       const grp=nbMatchGroup(m.group?row[m.group]?.trim():'')||GROUPS[0];
-      const copies=Array.from({length:nc},(_,i)=>({num:i+1,bc:bc+'-'+(i+1),status:'available'}));
+      let bc=bcRaw||String(bookId).padStart(4,'0');
+      let copies=Array.from({length:nc},(_,i)=>({num:i+1,bc:bc+'-'+(i+1),status:'available'}));
+      // A barcode taken from the file (or even a coincidental auto one) can
+      // already belong to another book in the catalog — never create that
+      // duplicate silently, generate a fresh unique one instead.
+      if(findBarcodeCollisions(copies.map(c=>c.bc),null).length){
+        do{
+          bc=String(++DB._ids.book).padStart(4,'0');
+          copies=Array.from({length:nc},(_,i)=>({num:i+1,bc:bc+'-'+(i+1),status:'available'}));
+        }while(findBarcodeCollisions(copies.map(c=>c.bc),null).length);
+        renumbered.push(title);
+      }
       const tags=(m.tags&&row[m.tags]?row[m.tags].split(/[,،;]/).map(t=>t.trim()).filter(Boolean):[]);
       const seriesNum=parseInt(m.seriesNum?row[m.seriesNum]:'')||null;
-      DB.books.push({id:DB._ids.book,title,
+      DB.books.push({id:bookId,title,
         author:(m.author?row[m.author]?.trim():'')||'',barcode:bc,section,shelf,group:grp,copies,loanCount:0,cover:null,
         subject:(m.subject?row[m.subject]?.trim():'')||'',tags,year:(m.year?row[m.year]?.trim():'')||'',
         series:(m.series?row[m.series]?.trim():'')||'',seriesNum,
@@ -6811,6 +6831,7 @@ function biDoImport(){
   document.getElementById('bi-result').innerHTML=`<div class="alert alert-success">
     ✅ <strong>${added} ספרים</strong> נוספו לקטלוג${pendingMsg}!
     ${skipped?`<br><span style="font-size:11px">${skipped} דולגו (כפולים / ללא שם)</span>`:''}
+    ${renumbered.length?`<br><span style="font-size:11px">⚠️ ${renumbered.length} ספרים קיבלו ברקוד אחר מהקובץ — הברקוד שבקובץ כבר היה תפוס: ${esc(renumbered.slice(0,10).join(', '))}</span>`:''}
     ${errors.length?`<br><span style="color:var(--red);font-size:10px">${errors.slice(0,3).join('<br>')}</span>`:''}
   </div>`;
   document.getElementById('bi-import-btn').style.display='none';
