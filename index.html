@@ -4095,6 +4095,13 @@ function doLoan(){
   document.getElementById('loan-b').value='';loanBookPreview('');
   if(!sVal.trim()){showFB('נא להזין שם שואל/ת','warning');document.getElementById('loan-s').focus();return;}
   const student=findStudent(sVal);if(!student){showFB('שואל/ת לא נמצא/ת','warning');document.getElementById('loan-s').focus();return;}
+  const overdueLoans=DB.loans.filter(l=>l.status==='overdue'&&l.studentId===student.id);
+  if(overdueLoans.length){
+    const list=overdueLoans.map(l=>{const b=DB.books.find(x=>x.id===l.bookId);return`"${b?.title||'?'}" (${Math.abs(dLeft(l.dueDate))} ימי איחור)`;}).join(', ');
+    showFB(`⛔ ${student.first} ${student.last} באיחור בהחזרת: ${list} — לא ניתן להשאיל עד שיוחזרו הספרים שבאיחור`,'warning');
+    document.getElementById('loan-s').focus();
+    return;
+  }
   const al=DB.loans.filter(l=>(l.status==='active'||l.status==='overdue')&&l.studentId===student.id).length;
   const maxForStudent=getStudentMaxBooks(student);
   if(al>=maxForStudent){showFB(`${student.first} כבר שאל/ה ${al} ספרים (מקסימום ${maxForStudent})`,'warning');return;}
