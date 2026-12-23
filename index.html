@@ -3656,6 +3656,10 @@ function sendOverdueReminders(){
   const emails=[...new Set(Object.keys(byStudent).map(sid=>DB.students.find(x=>x.id===parseInt(sid))?.email).filter(Boolean))];
   const missing=Object.keys(byStudent).length-emails.length;
   window.open('mailto:?bcc='+encodeURIComponent(emails.join(','))+'&subject='+subject+'&body='+body);
+  if(emails.length){
+    addAct(`📧 נשלח מייל תזכורת איחור ל-${emails.length} תלמידים (BCC)${missing>0?' · '+missing+' ללא אימייל שמור':''}`,'#e67e22');
+    saveDB();
+  }
   if(emails.length&&missing>0)alert(`נפתח לקוח מייל עם ${emails.length} כתובות ב-BCC.\n${missing} שואל/ת באיחור ללא אימייל שמור — יש להוסיף ידנית או להכניס להם אימייל בכרטיס השואל/ת.`);
   else if(emails.length)alert(`נפתח לקוח מייל עם ${emails.length} כתובות ב-BCC.`);
   else alert('לאף אחד מהשואלים באיחור אין אימייל שמור.\nנפתח לקוח מייל עם הרשימה — ניתן להוסיף כתובות ידנית, או להכניס אימיילים בכרטיסי השואלים לפעם הבאה.');
@@ -3675,6 +3679,8 @@ function emailOneStudentReminder(studentId){
   const clsPhrase=s.cls?` מ${s.cls}`:'';
   const body=encodeURIComponent(`שלום רב,\n\nלפי רישומי ספריית ${school}, בנכם/בתכם ${s.first} ${s.last}${clsPhrase} טרם החזיר/ה את הספרים הבאים, שמועד ההחזרה שלהם כבר עבר:\n\n${booksList}\n\nנשמח אם תוכלו לעזור לו/לה להחזיר את הספרים בהקדם, כדי שגם תלמידים אחרים יוכלו ליהנות מהם.\n\nבתודה רבה,\nצוות ספריית ${school}`);
   window.open('mailto:'+encodeURIComponent(s.email)+'?subject='+subject+'&body='+body);
+  addAct(`📧 נשלח מייל תזכורת איחור ל${s.first} ${s.last}`,'#e67e22');
+  saveDB();
 }
 
 // ════════════════════════════════════════

@@ -88,6 +88,19 @@ export function isOverdueBatchDue(lastSent, now, force, cooldownDays = REMINDER_
   return force || !lastSent || daysBetween(lastSent, now) >= cooldownDays;
 }
 
+// Mirrors the app's own addAct() — same {text,color,time} shape, newest
+// first, capped at 50 — so an automated send shows up in the dashboard's
+// "פעילות אחרונה" feed exactly like a librarian's own actions do.
+async function appendActLog(libId, text, color) {
+  const current = await fbGet(`/libraries/${libId}/data/actLog`);
+  const list = entriesOf(current).map(([, v]) => v);
+  const entry = {
+    text, color,
+    time: new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' }),
+  };
+  await fbPatch(`/libraries/${libId}/data`, { actLog: [entry, ...list].slice(0, 50) });
+}
+
 async function resolveLibraryId() {
   if (LIBRARY_ID) return LIBRARY_ID;
   const libs = await fbGet('/libraries');
@@ -115,23 +128,24 @@ export async function main() {
   });
 
   let sentCount = 0;
+  let studentsEmailed = 0;
+  let readySent = 0;
   const now = new Date().toISOString();
 
-  // ── Diagnostic: always log which overdue students have no email on
+  // ── Diagnostic: always compute which overdue students have no email on
   // file, regardless of the cooldown below - doesn't send anything, just
-  // makes "who's missing an email" answerable from the run log. ──
-  {
-    const overdueNow = loans.filter(l => l.status === 'overdue');
-    const byStudentNow = {};
-    overdueNow.forEach(l => { (byStudentNow[l.studentId] = byStudentNow[l.studentId] || []).push(l); });
-    const noEmail = Object.keys(byStudentNow)
-      .map(sid => students.find(s => String(s.id) === String(sid)))
-      .filter(s => s && !s.email);
-    if (noEmail.length) {
-      console.log(`Overdue students with NO email on file (${noEmail.length}):`, noEmail.map(s => `${s.first} ${s.last} (${s.cls || '?'})`).join(', '));
-    } else {
-      console.log('All overdue students have an email on file.');
-    }
+  // makes "who's missing an email" answerable from the run log (and from
+  // the admin summary email below, when the batch actually goes out). ──
+  const overdueNow = loans.filter(l => l.status === 'overdue');
+  const byStudentNow = {};
+  overdueNow.forEach(l => { (byStudentNow[l.studentId] = byStudentNow[l.studentId] || []).push(l); });
+  const noEmail = Object.keys(byStudentNow)
+    .map(sid => students.find(s => String(s.id) === String(sid)))
+    .filter(s => s && !s.email);
+  if (noEmail.length) {
+    console.log(`Overdue students with NO email on file (${noEmail.length}):`, noEmail.map(s => `${s.first} ${s.last} (${s.cls || '?'})`).join(', '));
+  } else {
+    console.log('All overdue students have an email on file.');
   }
 
   // ── Part 1: overdue-loan reminders, batched per student ──
@@ -140,7 +154,6 @@ export async function main() {
     const byStudent = {};
     overdue.forEach(l => { (byStudent[l.studentId] = byStudent[l.studentId] || []).push(l); });
 
-    let studentsEmailed = 0;
     for (const [sid, studentLoans] of Object.entries(byStudent)) {
       const student = students.find(s => String(s.id) === String(sid));
       if (!student || !student.email) continue;
@@ -162,6 +175,10 @@ export async function main() {
     }
     await fbPatch(`/libraries/${libId}/data/settings`, { lastOverdueReminderSent: now });
     console.log(`Overdue batch: ${Object.keys(byStudent).length} students with overdue books, emailed ${studentsEmailed} (the rest have no email on file).`);
+    if (studentsEmailed > 0) {
+      const missingPhrase = noEmail.length ? ` (${noEmail.length} ללא אימייל שמור)` : '';
+      await appendActLog(libId, `📧 נשלחו תזכורות איחור אוטומטיות ל-${studentsEmailed} תלמידים${missingPhrase}`, '#e67e22');
+    }
   } else {
     console.log('Overdue batch skipped - not due yet. Last sent:', settings.lastOverdueReminderSent);
   }
@@ -177,7 +194,7 @@ export async function main() {
     const text = `שלום רב,\n\nהספר "${book.title}" שבנכם/בתכם ${student.first} ${student.last}${clsPhrase} הזמין/ה, חזר לספרייה וממתין לאיסוף.\n\nהספר יישמר עבורו/ה במשך שבוע בלבד מהיום — אנא דאגו לאסוף אותו בהקדם, אחרת ההזמנה תתבטל והספר יחזור למדף.\n\nבתודה רבה,\nצוות ספריית ${school}`;
     try {
       await transporter.sendMail({ from: GMAIL_USER, to: student.email, subject, text });
-      sentCount++;
+      sentCount++; readySent++;
       console.log('Sent ready-for-pickup notification to', student.email, 'for', book.title);
       await fbPatch(`/libraries/${libId}/data/reservations/${res._key}`, { notifiedAt: now });
     } catch (e) {
@@ -185,6 +202,35 @@ export async function main() {
     }
   }
   console.log(`Reservation check: ${ready.length} ready reservation(s) pending notification this run.`);
+  if (readySent > 0) {
+    await appendActLog(libId, `📬 נשלחו ${readySent} הודעות "ספר מוכן לאיסוף"`, '#2980b9');
+  }
+
+  // ── Admin summary email — only when something actually went out this
+  // run, so the inbox doesn't fill up with "nothing happened" emails
+  // every few hours. Sent to the same Gmail account that does the
+  // sending, which is the one already monitored day to day. ──
+  if (studentsEmailed > 0 || readySent > 0) {
+    const parts = [];
+    if (studentsEmailed > 0) {
+      parts.push(`📧 תזכורות איחור: נשלחו ל-${studentsEmailed} תלמידים מתוך ${Object.keys(byStudentNow).length} עם ספרים באיחור.`
+        + (noEmail.length ? `\nללא אימייל שמור: ${noEmail.map(s => `${s.first} ${s.last}`).join(', ')}` : ''));
+    }
+    if (readySent > 0) {
+      parts.push(`📬 הודעות "ספר מוכן לאיסוף": נשלחו ${readySent} הודעות.`);
+    }
+    const summaryText = `שלום,\n\nהרצת התזכורות האוטומטית של ${school} שלחה כעת את ההודעות הבאות:\n\n${parts.join('\n\n')}\n\nהרשומה נוספה גם ליומן הפעילות בתוכנה.`;
+    try {
+      await transporter.sendMail({
+        from: GMAIL_USER, to: GMAIL_USER,
+        subject: `סיכום תזכורות אוטומטיות — ${school}`,
+        text: summaryText,
+      });
+      console.log('Sent admin summary email to', GMAIL_USER);
+    } catch (e) {
+      console.error('Failed to send admin summary email -', e.message);
+    }
+  }
 
   console.log(`Done. Total emails sent: ${sentCount}`);
 }
